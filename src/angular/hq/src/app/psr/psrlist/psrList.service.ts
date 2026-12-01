@@ -1,16 +1,12 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 import {
   BehaviorSubject,
   Observable,
   ReplaySubject,
-  catchError,
   combineLatest,
   debounceTime,
   finalize,
   firstValueFrom,
   map,
-  of,
   startWith,
   switchMap,
   takeUntil,
@@ -164,14 +160,7 @@ export class PsrListService extends BaseListService<
       debounceTime(500),
       tap(() => this.loadingSubject.next(true)),
       switchMap((request) =>
-        this.hqService.getPSRV1(request).pipe(
-          catchError((error: any) => {
-            console.log(error);
-            this.loadingSubject.next(false);
-            console.error('Error fetching PSR records:', error);
-            return of(error);
-          }),
-        ),
+        this.hqService.getPSRV1(request).pipe(this.handleRequestError()),
       ),
       tap(() => this.loadingSubject.next(false)),
       finalize(() => this.loadingSubject.next(false)),

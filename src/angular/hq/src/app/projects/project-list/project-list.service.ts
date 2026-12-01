@@ -81,7 +81,9 @@ export class ProjectListService extends BaseListService<
     }).pipe(
       debounceTime(500),
       tap(() => this.loadingSubject.next(true)),
-      switchMap((request) => this.hqService.getProjectsV1(request)),
+      switchMap((request) =>
+        this.hqService.getProjectsV1(request).pipe(this.handleRequestError()),
+      ),
       tap(() => this.loadingSubject.next(false)),
     );
   }

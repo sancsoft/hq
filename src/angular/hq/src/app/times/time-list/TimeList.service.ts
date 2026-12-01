@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 import { GetTimeRecordsV1, SortColumn } from '../../models/times/get-time-v1';
 import { Injectable } from '@angular/core';
 import { FormControl } from '@angular/forms';
@@ -7,11 +5,9 @@ import {
   BehaviorSubject,
   Observable,
   ReplaySubject,
-  catchError,
   combineLatest,
   debounceTime,
   map,
-  of,
   startWith,
   switchMap,
   takeUntil,
@@ -184,13 +180,7 @@ export class TimeListService extends BaseListService<
       debounceTime(500),
       tap(() => this.loadingSubject.next(true)),
       switchMap((request) =>
-        this.hqService.getTimesV1(request).pipe(
-          catchError((error: any) => {
-            this.loadingSubject.next(false);
-            console.error('Error fetching Time records:', error);
-            return of(error);
-          }),
-        ),
+        this.hqService.getTimesV1(request).pipe(this.handleRequestError()),
       ),
       tap(() => this.loadingSubject.next(false)),
     );
