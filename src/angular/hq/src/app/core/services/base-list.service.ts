@@ -1,14 +1,16 @@
 import { APIError } from './../../errors/apierror';
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import {
   BehaviorSubject,
   catchError,
   combineLatest,
   defer,
+  EMPTY,
   finalize,
   map,
   merge,
+  MonoTypeOperatorFunction,
   Observable,
   of,
   shareReplay,
@@ -20,6 +22,7 @@ import { formControlChanges } from '../functions/form-control-changes';
 import { PagedResponseV1 } from '../../models/common/paged-response-v1';
 import { SortDirection } from '../../models/common/sort-direction';
 import { DataSource } from '@angular/cdk/collections';
+import { ToastService } from '../../services/toast.service';
 
 @Injectable({
   providedIn: 'root',
@@ -31,6 +34,8 @@ export abstract class BaseListService<
 > extends DataSource<TRecord> {
   // Enums
   SortDirection = SortDirection;
+
+  private toastService = inject(ToastService);
 
   // Loading status
   protected loadingSubject = new BehaviorSubject<boolean>(true);
@@ -139,6 +144,21 @@ export abstract class BaseListService<
   }
 
   override disconnect() {}
+
+  // Use inside the request switchMap: catching there keeps the list stream alive,
+  // so later filter changes and refreshes still fetch after a failed request.
+  protected handleRequestError<T>(): MonoTypeOperatorFunction<T> {
+    return catchError((error: unknown) => {
+      this.loadingSubject.next(false);
+      this.toastService.show(
+        'Error',
+        error instanceof APIError && error.errors.length > 0
+          ? error.errors.join('\n')
+          : 'An unexpected error has occurred.',
+      );
+      return EMPTY;
+    });
+  }
 
   goToPage(page: number) {
     this.page.setValue(page);

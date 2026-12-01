@@ -48,7 +48,11 @@ export class StaffListService extends BaseListService<
     }).pipe(
       debounceTime(500),
       tap(() => this.loadingSubject.next(true)),
-      switchMap((request) => this.hqService.getStaffMembersV1(request)),
+      switchMap((request) =>
+        this.hqService
+          .getStaffMembersV1(request)
+          .pipe(this.handleRequestError()),
+      ),
       tap(() => this.loadingSubject.next(false)),
     );
   }

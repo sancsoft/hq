@@ -301,15 +301,9 @@ export class InvoiceDetaisService extends BaseListService<
       tap(() => {
         this.loadingSubject.next(true);
       }),
-      switchMap((request) => {
-        try {
-          return this.hqService.getTimesV1(request);
-        } catch {
-          this.loadingSubject.next(false);
-          // console.error('Error fetching Invoice Time records', err);
-          return of();
-        }
-      }),
+      switchMap((request) =>
+        this.hqService.getTimesV1(request).pipe(this.handleRequestError()),
+      ),
 
       tap(() => {
         this.loadingSubject.next(false);
