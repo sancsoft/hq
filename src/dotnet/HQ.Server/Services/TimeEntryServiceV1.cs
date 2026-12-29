@@ -548,12 +548,15 @@ namespace HQ.Server.Services
             {
                 return Result.Fail($"The Invoice: {request.InvoiceId} not found");
             }
-            if (request.TimeEntries == null || request.TimeEntries.Count() == 0)
+            var timeEntriesId = (request.Ids ?? [])
+                .Where(t => t != Guid.Empty)
+                .Distinct()
+                .ToList();
+            if (timeEntriesId.Count == 0)
             {
                 return Result.Fail("No time entries were selected.");
             }
 
-            var timeEntriesId = request.TimeEntries.Select(t => t.Id).ToList();
             var timeEntriesFromDb = await _context.Times
                 .Where(t => timeEntriesId.Contains(t.Id))
                 .ToListAsync(ct);
@@ -562,13 +565,14 @@ namespace HQ.Server.Services
             {
                 var dbEntryIds = timeEntriesFromDb.Select(t => t.Id).ToList();
                 var missedEntries = (from id in timeEntriesId.Except(dbEntryIds) select id).ToList();
-                return Result.Fail($"{missedEntries.Count}/{request.TimeEntries.Count} time entries could not be found.");
+                return Result.Fail($"{missedEntries.Count}/{timeEntriesId.Count} time entries could not be found.");
             }
 
             foreach (var t in timeEntriesFromDb)
             {
                 if (t.InvoiceId == null)
                     t.InvoiceId = invoice.Id;
+                t.HoursInvoiced ??= t.HoursApproved ?? t.Hours;
             }
             await _context.SaveChangesAsync(ct);
             return Result.Ok();
@@ -608,8 +612,7 @@ namespace HQ.Server.Services
             await _context.Times
                 .Where(t => timeEntryIds.Contains(t.Id))
                 .ExecuteUpdateAsync(t => t
-                    .SetProperty(x => x.InvoiceId, (Guid?)null)
-                    .SetProperty(x => x.HoursInvoiced, (decimal?)null), ct);
+                    .SetProperty(x => x.InvoiceId, (Guid?)null), ct);
 
             return Result.Ok();
         }
