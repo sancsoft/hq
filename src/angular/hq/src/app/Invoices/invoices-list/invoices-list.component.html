@@ -10,8 +10,16 @@
   <thead>
     <tr class="sticky top-0 text-left">
       <th
+        width="120px"
         scope="col"
         class="bg-blue-900 border-steel-blue-600 border-y py-3 pl-5 cursor-pointer"
+        [hq-sort-header]="sortColumn.Date"
+      >
+        Date
+      </th>
+      <th
+        scope="col"
+        class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer"
         [hq-sort-header]="sortColumn.InvoiceNumber"
       >
         Invoice
@@ -26,6 +34,13 @@
       <th
         scope="col"
         class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer text-right"
+        [hq-sort-header]="sortColumn.InvoicedHours"
+      >
+        Invoiced Hours
+      </th>
+      <th
+        scope="col"
+        class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer text-right"
         [hq-sort-header]="sortColumn.Total"
       >
         Total Hours
@@ -36,13 +51,6 @@
         [hq-sort-header]="sortColumn.TotalApprovedHours"
       >
         Approved Hours
-      </th>
-      <th
-        scope="col"
-        class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer"
-        [hq-sort-header]="sortColumn.Date"
-      >
-        Date
       </th>
       <th
         scope="col"
@@ -64,13 +72,16 @@
   <tbody hq-table-body>
     @for (invoice of invoiceListService.records$ | async; track invoice.id) {
       <tr>
+        <td class="whitespace-nowrap">{{ invoice.date }}</td>
         <td>{{ invoice.invoiceNumber }}</td>
         <td>{{ invoice.clientName }}</td>
+        <td class="text-right">
+          {{ invoice.invoicedHours | number: "0.2-2" }}
+        </td>
         <td class="text-right">{{ invoice.total | number: "0.2-2" }}</td>
         <td class="text-right">
           {{ invoice.totalApprovedHours | number: "0.2-2" }}
         </td>
-        <td class="whitespace-nowrap">{{ invoice.date }}</td>
         <td class="text-right">
           <div class="text-nowrap divide-x divide-teal-200">
             @if ([HQRole.Executive, HQRole.Administrator] | inRole | async) {

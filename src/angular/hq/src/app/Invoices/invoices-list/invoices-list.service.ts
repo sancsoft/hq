@@ -21,6 +21,7 @@ import {
 import { FormControl } from '@angular/forms';
 import { enumToArrayObservable } from '../../core/functions/enum-to-array';
 import { Period } from '../../enums/period';
+import { formControlChanges } from '../../core/functions/form-control-changes';
 
 @Injectable({
   providedIn: 'root',
@@ -34,16 +35,17 @@ export class InvoiceListService extends BaseListService<
 
   Period = Period;
 
-  selectedPeriod = new FormControl<Period>(Period.LastMonth);
+  selectedPeriod = new FormControl<Period>(Period.Month);
   startDate = new FormControl<Date | null>(null);
   endDate = new FormControl<Date | null>(null);
+  clientId = new FormControl<string | null>(null);
 
   showStartDate$ = new BehaviorSubject<boolean>(false);
   showEndDate$ = new BehaviorSubject<boolean>(false);
   private destroyed$: ReplaySubject<boolean> = new ReplaySubject(1);
 
   constructor(private hqService: HQService) {
-    super(SortColumn.ClientName, SortDirection.Asc);
+    super(SortColumn.Date, SortDirection.Desc);
 
     this.showStartDate$.pipe(takeUntil(this.destroyed$)).subscribe({
       next: (showStart) => {
@@ -87,6 +89,9 @@ export class InvoiceListService extends BaseListService<
     const endDate$ = this.endDate.valueChanges.pipe(
       startWith(this.endDate.value),
     );
+    const clientId$ = formControlChanges(this.clientId).pipe(
+      tap(() => this.goToPage(1)),
+    );
     return combineLatest({
       search: this.search$,
       skip: this.skip$,
@@ -96,6 +101,7 @@ export class InvoiceListService extends BaseListService<
       period: period$,
       startDate: startDate$,
       endDate: endDate$,
+      clientId: clientId$,
     }).pipe(
       debounceTime(500),
       tap(() => this.loadingSubject.next(true)),
