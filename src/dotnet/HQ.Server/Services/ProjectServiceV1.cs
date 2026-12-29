@@ -2,7 +2,6 @@
 using System.Globalization;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -412,17 +411,16 @@ public class ProjectServiceV1
 
     public async Task<Result<ImportProjectsV1.Response>> ImportProjectsV1(ImportProjectsV1.Request request, CancellationToken ct = default)
     {
-        var conf = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var options = new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim,
-            MissingFieldFound = null,
-            HeaderValidated = null
+            FormatProvider = CultureInfo.InvariantCulture,
+            HasHeader = true,
+            TrimWhitespace = true,
         };
 
         await using var transaction = await _context.Database.BeginTransactionAsync(ct);
         using var reader = new StreamReader(request.File);
-        using var csv = new CsvReader(reader, conf);
+        using var csv = CsvReader.Create(reader, options, leaveOpen: false);
 
         var allProjects = await _context.Projects.ToListAsync(ct);
         var projectsById = allProjects.ToDictionary(t => t.Id);

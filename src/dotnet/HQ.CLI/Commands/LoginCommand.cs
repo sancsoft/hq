@@ -32,7 +32,7 @@ internal class LoginCommand : AsyncCommand<LoginSettings>
         _httpClient = httpClient;
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, LoginSettings settings, CancellationToken cancellationToken = default)
+    public override async Task<int> ExecuteAsync(CommandContext context, LoginSettings settings, CancellationToken cancellationToken = default)
     {
         if (String.IsNullOrEmpty(_config.AuthUrl?.AbsoluteUri))
         {
