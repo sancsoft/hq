@@ -25,12 +25,7 @@ interface Form {
 
 @Component({
   selector: 'hq-project-activity-list',
-  imports: [
-    CoreModule,
-    ReactiveFormsModule,
-    FormsModule,
-    CommonModule,
-  ],
+  imports: [CoreModule, ReactiveFormsModule, FormsModule, CommonModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './project-activity-list.component.html',
 })

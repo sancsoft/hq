@@ -29,12 +29,7 @@ interface Form {
 
 @Component({
   selector: 'hq-project-roster-list',
-  imports: [
-    CoreModule,
-    ReactiveFormsModule,
-    FormsModule,
-    CommonModule,
-  ],
+  imports: [CoreModule, ReactiveFormsModule, FormsModule, CommonModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './project-roster-list.component.html',
 })
