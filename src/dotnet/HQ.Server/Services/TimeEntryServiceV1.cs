@@ -397,14 +397,24 @@ namespace HQ.Server.Services
                 .Select(t => t.Id)
                 .ToListAsync(ct);
 
+            var chargeCodesRequiringTask = await _context.ChargeCodes
+                .Where(t => t.Project!.TaskRequirement == TaskRequirement.Required)
+                .Select(t => t.Id)
+                .ToListAsync(ct);
+
+            // Time entries cannot be submitted while any of them is missing a task or
+            // activity required by its project.
+            var missingRequiredTasksOrActivities = timesToSubmit.Any(t =>
+                (chargeCodesWithActivities.Contains(t.ChargeCodeId) && !t.ActivityId.HasValue)
+                || (chargeCodesRequiringTask.Contains(t.ChargeCodeId) && string.IsNullOrEmpty(t.Task)));
+            if (missingRequiredTasksOrActivities)
+            {
+                return Result.Fail("Cannot submit time entries with missing required tasks or activities. Please resolve them before submitting.");
+            }
+
             foreach (var time in timeEntriesList)
             {
                 if (time.Hours == 0 || String.IsNullOrEmpty(time.Notes))
-                {
-                    continue;
-                }
-
-                if (chargeCodesWithActivities.Contains(time.ChargeCodeId) && !time.ActivityId.HasValue)
                 {
                     continue;
                 }
