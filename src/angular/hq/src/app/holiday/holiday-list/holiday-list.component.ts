@@ -48,7 +48,9 @@ export class HolidayListComponent {
     private hqService: HQService,
     private route: ActivatedRoute,
     public listService: HolidayListService,
-  ) {}
+  ) {
+    this.listService.refresh();
+  }
 
   goToPage(page: number) {
     this.listService.page.setValue(page);

@@ -37,7 +37,9 @@ export class StaffListComponent {
   sortDirection = SortDirection;
   HQRole = HQRole;
 
-  constructor(public listService: StaffListService) {}
+  constructor(public listService: StaffListService) {
+    this.listService.refresh();
+  }
   goToPage(page: number) {
     this.listService.page.setValue(page);
   }

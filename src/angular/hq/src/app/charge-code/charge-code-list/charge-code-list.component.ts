@@ -41,7 +41,9 @@ export class ChargeCodeListComponent {
     private hqService: HQService,
     private route: ActivatedRoute,
     public listService: ChargeCodeListService,
-  ) {}
+  ) {
+    this.listService.refresh();
+  }
 
   goToPage(page: number) {
     this.listService.page.setValue(page);
