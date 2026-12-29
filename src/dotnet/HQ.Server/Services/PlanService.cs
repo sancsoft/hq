@@ -9,6 +9,7 @@ using HQ.Abstractions.Staff;
 using HQ.Server.Data;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 namespace HQ.Server.Services;
 
@@ -16,12 +17,13 @@ public class PlanServiceV1
 {
     private readonly HQDbContext _context;
     private readonly IBackgroundJobClient _backgroundJobClient;
+    private readonly IOptionsMonitor<HQServerOptions> _options;
 
-    public PlanServiceV1(HQDbContext context, IBackgroundJobClient backgroundJobClient)
+    public PlanServiceV1(HQDbContext context, IBackgroundJobClient backgroundJobClient, IOptionsMonitor<HQServerOptions> options)
     {
         _context = context;
         _backgroundJobClient = backgroundJobClient;
-
+        _options = options;
     }
 
     public async Task<Result<UpsertPlanV1.Response>> UpsertPlanV1(UpsertPlanV1.Request request, CancellationToken ct = default)
@@ -100,6 +102,11 @@ public class PlanServiceV1
     }
     public async Task BackgroundSendPlanSubmissionReminderEmail(Period period, CancellationToken ct)
     {
+        if (_options.CurrentValue.DisableRecurringEmailJobs)
+        {
+            return;
+        }
+
         var date = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
         if (date.DayOfWeek == DayOfWeek.Sunday || date.DayOfWeek == DayOfWeek.Saturday)
         {

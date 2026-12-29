@@ -365,6 +365,11 @@ namespace HQ.Server.Services
         }
         public async Task SendEmployeeHoursEmail(CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var date = DateOnly.FromDateTime(DateTime.UtcNow);
 
             var staff = await _context.Staff

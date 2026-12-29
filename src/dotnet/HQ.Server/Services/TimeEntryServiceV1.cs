@@ -18,6 +18,7 @@ using HQ.Server.Data.Models;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 
 namespace HQ.Server.Services
@@ -27,12 +28,14 @@ namespace HQ.Server.Services
         private readonly HQDbContext _context;
         private readonly ILogger<TimeEntryServiceV1> _logger;
         private readonly IBackgroundJobClient _backgroundJobClient;
+        private readonly IOptionsMonitor<HQServerOptions> _options;
 
-        public TimeEntryServiceV1(HQDbContext context, ILogger<TimeEntryServiceV1> logger, IBackgroundJobClient backgroundJobClient)
+        public TimeEntryServiceV1(HQDbContext context, ILogger<TimeEntryServiceV1> logger, IBackgroundJobClient backgroundJobClient, IOptionsMonitor<HQServerOptions> options)
         {
             this._context = context;
             _logger = logger;
             _backgroundJobClient = backgroundJobClient;
+            _options = options;
         }
 
         public async Task<Result<UpsertTimeV1.Response>> UpsertTimeV1(UpsertTimeV1.Request request, CancellationToken ct = default)
@@ -1155,6 +1158,11 @@ namespace HQ.Server.Services
 
         public async Task BackgroundSendTimeEntryReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);
@@ -1172,6 +1180,11 @@ namespace HQ.Server.Services
 
         public async Task BackgroundSendTimeSubmissionReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);
@@ -1190,6 +1203,11 @@ namespace HQ.Server.Services
 
         public async Task BackgroundSendRejectedTimeSubmissionReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);
