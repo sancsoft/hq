@@ -102,7 +102,9 @@ export class ProjectCreateComponent implements OnDestroy, OnInit {
       billable: new FormControl(true, { nonNullable: true }),
       bookingHours: new FormControl(null, [Validators.required]),
       projectNumber: new FormControl(null),
-      taskRequirement: new FormControl(TaskRequirement.Optional, { nonNullable: true }),
+      taskRequirement: new FormControl(TaskRequirement.Optional, {
+        nonNullable: true,
+      }),
     },
     { validators: this.dateRangeValidator },
   );

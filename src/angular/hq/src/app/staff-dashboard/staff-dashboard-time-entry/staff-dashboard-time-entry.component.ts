@@ -157,15 +157,15 @@ export class StaffDashboardTimeEntryComponent
 
   ngOnInit(): void {
     this.staffDashboardService.canEdit$
-    .pipe(takeUntil(this.destroyed$))
-    .subscribe((canEdit) => {
-      if (canEdit) {
-        this.form.enable({ emitEvent: false });
-      } else {
-        this.form.disable({ emitEvent: false });
-      }
-      this.applyTaskState();
-    });
+      .pipe(takeUntil(this.destroyed$))
+      .subscribe((canEdit) => {
+        if (canEdit) {
+          this.form.enable({ emitEvent: false });
+        } else {
+          this.form.disable({ emitEvent: false });
+        }
+        this.applyTaskState();
+      });
     console.log(this.form);
 
     this.form.controls.chargeCodeId.valueChanges
@@ -175,7 +175,11 @@ export class StaffDashboardTimeEntryComponent
           const chargeCode = this.chargeCodes?.find((t) => t.id === id);
           const maxTimeEntryHours = chargeCode?.maximumTimeEntryHours ?? 4;
           this.setMaximumHours(maxTimeEntryHours);
-          this.requireTask$.next( chargeCode ? (chargeCode.taskRequirement ?? TaskRequirement.Optional) : TaskRequirement.Disabled, );
+          this.requireTask$.next(
+            chargeCode
+              ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
+              : TaskRequirement.Disabled,
+          );
           if (chargeCode) {
             this.form.patchValue(
               {
@@ -203,11 +207,11 @@ export class StaffDashboardTimeEntryComponent
         error: console.error,
       });
 
-      this.requireTask$
-        .pipe(takeUntil(this.destroyed$))
-        .subscribe((requirement) => {
-          this.lastTaskRequirement = requirement;
-          this.applyTaskState();
+    this.requireTask$
+      .pipe(takeUntil(this.destroyed$))
+      .subscribe((requirement) => {
+        this.lastTaskRequirement = requirement;
+        this.applyTaskState();
       });
   }
 
@@ -303,7 +307,11 @@ export class StaffDashboardTimeEntryComponent
         const maxTimeEntryHours = chargeCode?.maximumTimeEntryHours ?? 4;
         this.setMaximumHours(maxTimeEntryHours);
         // set requireTask to true if the charge code project requires a task
-        this.requireTask$.next( chargeCode ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional) : TaskRequirement.Disabled, );
+        this.requireTask$.next(
+          chargeCode
+            ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional)
+            : TaskRequirement.Disabled,
+        );
         console.log(chargeCode?.taskRequirement);
       }
       if (this.form.value.id) {

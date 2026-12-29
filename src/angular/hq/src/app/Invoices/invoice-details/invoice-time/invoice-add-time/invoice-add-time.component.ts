@@ -90,10 +90,10 @@ export class InvoiceAddTimeComponent implements OnDestroy {
     private modalService: ModalService,
   ) {
     this.invoiceDetailsService.invoiced$.next(false);
-    this.invoiceDetailsService.sortOption$.subscribe(v => {
+    this.invoiceDetailsService.sortOption$.subscribe((v) => {
       this.timeService.sortOption$.next(v);
     });
-    this.invoiceDetailsService.sortDirection$.subscribe(v => {
+    this.invoiceDetailsService.sortDirection$.subscribe((v) => {
       this.timeService.sortDirection$.next(v);
     });
     this.invoice$ = this.invoiceDetailsService.invoice$.pipe(
