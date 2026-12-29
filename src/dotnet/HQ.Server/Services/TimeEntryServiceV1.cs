@@ -3,7 +3,6 @@ using System.Data;
 using System.Globalization;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -1108,9 +1107,10 @@ namespace HQ.Server.Services
         {
             var stream = new MemoryStream();
             var streamWriter = new StreamWriter(stream);
-            var csvWriter = new CsvWriter(streamWriter, new CsvConfiguration(CultureInfo.InvariantCulture));
-
-            csvWriter.Context.RegisterClassMap<ExportTimeClassMap>();
+            var csvWriter = CsvWriter.Create(streamWriter, new CsvWriterOptions
+            {
+                FormatProvider = CultureInfo.InvariantCulture,
+            }, leaveOpen: true);
 
             var mappedRequest = MapToGetTimesV1Request(request);
             var records = await this.GetTimesV1(mappedRequest);
@@ -1119,7 +1119,28 @@ namespace HQ.Server.Services
                 return Result.Fail(records.Errors);
             }
 
-            csvWriter.WriteRecords(records.Value.Records);
+            var exportRecords = records.Value.Records.Select(record => new ExportTimeCsvRecord
+            {
+                Date = record.Date,
+                StaffName = record.StaffName,
+                ClientName = record.ClientName,
+                ProjectName = record.ProjectName,
+                ChargeCode = record.ChargeCode,
+                Billable = record.Billable,
+                ActivityName = record.ActivityName,
+                Task = record.Task,
+                Hours = record.Hours,
+                BillableHours = record.BillableHours,
+                InvoicedHours = record.HoursInvoiced,
+                InvoiceNumber = record.InvoiceNumber,
+                HoursApprovedBy = record.HoursApprovedBy,
+                Description = record.Description,
+                Status = record.Status,
+            });
+
+            csvWriter.WriteRecords(exportRecords);
+
+            await csvWriter.FlushAsync(ct);
             await streamWriter.FlushAsync(ct);
 
             stream.Seek(0, SeekOrigin.Begin);
@@ -1130,27 +1151,6 @@ namespace HQ.Server.Services
                 FileName = $"HQTimeExport_{DateTime.Now:yyyyMMddHHmm}.csv",
                 ContentType = "text/csv",
             };
-        }
-
-        private class ExportTimeClassMap : ClassMap<GetTimesV1.Record>
-        {
-            public ExportTimeClassMap()
-            {
-                Map(t => t.Date).Name("Date");
-                Map(t => t.StaffName).Name("Staff");
-                Map(t => t.ClientName).Name("Client");
-                Map(t => t.ProjectName).Name("Project");
-                Map(t => t.ChargeCode).Name("ChargeCode");
-                Map(t => t.Billable).Name("Billable").Convert(t => t.Value.Billable ? "Y" : "N");
-                Map(t => t.ActivityName).Name("Activity");
-                Map(t => t.Task).Name("Task");
-                Map(t => t.Hours).Name("Hours");
-                Map(t => t.BillableHours).Name("AcceptedHours");
-                Map(t => t.HoursInvoiced).Name("HoursInvoiced");
-                Map(t => t.HoursApprovedBy).Name("AcceptedBy");
-                Map(t => t.Description).Name("Description");
-                Map(t => t.Status).Name("Status");
-            }
         }
 
         public async Task BackgroundSendTimeEntryReminderEmail(Period period, CancellationToken ct)
