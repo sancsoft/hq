@@ -38,6 +38,30 @@ namespace HQ.Server.Services
 
         public async Task<Result<UpsertTimeV1.Response>> UpsertTimeV1(UpsertTimeV1.Request request, CancellationToken ct = default)
         {
+            var result = await UpsertTimeCore(request, null, ct);
+
+            if (result.IsFailed)
+            {
+                return Result.Fail<UpsertTimeV1.Response>(result.Errors);
+            }
+
+            return Result.Ok(new UpsertTimeV1.Response() { Id = result.Value });
+        }
+
+        public async Task<Result<AdminUpsertTimeV1.Response>> AdminUpsertTimeV1(AdminUpsertTimeV1.Request request, CancellationToken ct = default)
+        {
+            var result = await UpsertTimeCore(request, request.Status, ct);
+
+            if (result.IsFailed)
+            {
+                return Result.Fail<AdminUpsertTimeV1.Response>(result.Errors);
+            }
+
+            return Result.Ok(new AdminUpsertTimeV1.Response() { Id = result.Value });
+        }
+
+        private async Task<Result<Guid>> UpsertTimeCore(UpsertTimeV1.Request request, TimeStatus? status, CancellationToken ct)
+        {
             var validationResult = Result.Merge(
                 Result.FailIf(!request.Id.HasValue && request.StaffId == null, "Staff is required."),
                 Result.FailIf(request.Hours <= 0, "Hours must be greater than 0.")
@@ -84,8 +108,9 @@ namespace HQ.Server.Services
             // A time entry cannot be submitted if its charge code is not active (e.g. the
             // project has been closed). Only validate when the entry is actually being
             // submitted so that editing an already submitted entry is still allowed.
-            var isSubmitting = (request.Status == TimeStatus.Submitted || request.Status == TimeStatus.Resubmitted)
-                && previousStatus != request.Status;
+            var isSubmitting = status.HasValue
+                && (status.Value == TimeStatus.Submitted || status.Value == TimeStatus.Resubmitted)
+                && previousStatus != status.Value;
             if (isSubmitting && !chargeCode.Active)
             {
                 return Result.Fail($"The charge code {chargeCode.Code} is not active. The time entry cannot be submitted.");
@@ -136,11 +161,18 @@ namespace HQ.Server.Services
             timeEntry.Notes = request.Notes;
             timeEntry.Hours = request.Hours ?? 0;
             timeEntry.Task = request.Task;
-            timeEntry.Status = request.Status;
+
+            // The status is only changed when the caller provides one (the admin time
+            // create/edit form). Staff edits keep the current status until the entry is
+            // submitted or resubmitted.
+            if (status.HasValue)
+            {
+                timeEntry.Status = status.Value;
+            }
 
             await _context.SaveChangesAsync(ct);
 
-            return Result.Ok(new UpsertTimeV1.Response() { Id = timeEntry.Id });
+            return Result.Ok(timeEntry.Id);
         }
 
         public async Task<Result<CreateInvoicedTimeV1.Response>> CreateInvoicedTimeV1(CreateInvoicedTimeV1.Request request, CancellationToken ct = default)

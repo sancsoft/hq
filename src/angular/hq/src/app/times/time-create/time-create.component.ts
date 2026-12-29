@@ -259,7 +259,7 @@ export class TimeCreateComponent implements OnDestroy {
     try {
       const request = this.form.value;
       await firstValueFrom(
-        this.hqService.upsertTimeV1({ ...request, id: null }),
+        this.hqService.adminUpsertTimeV1({ ...request, id: null }),
       );
       await this.router.navigate(['../'], { relativeTo: this.route });
     } catch (err) {

@@ -21,6 +21,18 @@ namespace HQ.Abstractions.Times
             public Guid? StaffId { get; set; }
             public string? ChargeCode { get; set; }
             public string? ActivityName { get; set; }
+        }
+
+        public class Response
+        {
+            public Guid Id { get; set; }
+        }
+    }
+
+    public class AdminUpsertTimeV1
+    {
+        public class Request : UpsertTimeV1.Request
+        {
             public TimeStatus Status { get; set; }
         }
 

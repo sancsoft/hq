@@ -240,7 +240,7 @@ export class TimeEditComponent implements OnInit, OnDestroy {
     try {
       const request = this.form.value;
       await firstValueFrom(
-        this.hqService.upsertTimeV1({ ...request, id: this.timeId }),
+        this.hqService.adminUpsertTimeV1({ ...request, id: this.timeId }),
       );
       await this.router.navigate(['../../'], { relativeTo: this.route });
     } catch (err) {
