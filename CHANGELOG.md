@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-12-29
+
+### Changed
+
+- **Bulk Add Time to Invoice** — Bulk adding time now assigns invoiced hours on the server and sends only the selected IDs
+  - `HoursInvoiced` is set from approved hours, falling back to entered hours, when not already set
+  - The per-entry hours update call from the selection page is removed
+  - Removing time from an invoice no longer clears `HoursInvoiced`, so re-adding it preserves an edited value
+
 ## [0.6.8] - 2026-12-29
 
 ### Fixed
@@ -938,7 +947,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release.
 
-[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.8...HEAD
+[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.9...HEAD
+[0.6.9]: https://github.com/sancsoft/hq/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/sancsoft/hq/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/sancsoft/hq/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/sancsoft/hq/compare/v0.6.5...v0.6.6
