@@ -14,7 +14,7 @@
     {
         <div><strong>Activity:</strong> @Model.Activity</div>
     }
-    @if ((Model.RequireTask == TaskRequirement.Required || Model.RequireTask == TaskRequirement.Optional) && !String.IsNullOrEmpty(Model.Task))
+    @if ((Model.TaskRequirement == TaskRequirement.Required || Model.TaskRequirement == TaskRequirement.Optional) && !String.IsNullOrEmpty(Model.Task))
     {
         <div><strong>Task:</strong> @Model.Task</div>
     }

@@ -25,7 +25,7 @@ Project: @Model.Project
 {
 <text>Activity: @Model.Activity</text>
 }
-@if ((Model.RequireTask == TaskRequirement.Required || Model.RequireTask == TaskRequirement.Optional) && !String.IsNullOrEmpty(Model.Task))
+@if ((Model.TaskRequirement == TaskRequirement.Required || Model.TaskRequirement == TaskRequirement.Optional) && !String.IsNullOrEmpty(Model.Task))
 {
 <text>Task: @Model.Task</text>
 }

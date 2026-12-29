@@ -13,7 +13,7 @@ namespace HQ.Abstractions.Emails
         public string? Activity { get; set; }
         public Boolean RequireActivity { get; set; } = false;
         public string? Task { get; set; }
-        public TaskRequirement RequireTask { get; set; } = TaskRequirement.Optional;
+        public TaskRequirement TaskRequirement { get; set; } = TaskRequirement.Optional;
         public string? Description { get; set; }
         public string? ReasonForRejection { get; set; }
         public string? RejectedBy { get; set; }

@@ -37,7 +37,7 @@ namespace HQ.Server.Data.Migrations
                 defaultValue: false);
 
             migrationBuilder.Sql(
-                "UPDATE projects SET require_task = task_requirement = 2;");
+                "UPDATE projects SET require_task = (task_requirement = 2);");
 
             migrationBuilder.DropColumn(
                 name: "task_requirement",
