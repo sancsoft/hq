@@ -142,12 +142,7 @@ export class InvoiceAddTimeComponent implements OnDestroy {
   }
 
   updateTimeSelection(time: GetTimeRecordV1) {
-    const input = document.getElementById(
-      'invoice_hrs_' + time.id,
-    ) as HTMLInputElement;
-    const hrs = input
-      ? parseFloat(input.value) || 0
-      : (time.hoursApproved ?? time.hours);
+    const hrs = this.invoiceHrs(time);
 
     if (
       (document.getElementById('time_checkbox_' + time.id) as HTMLInputElement)
@@ -173,14 +168,9 @@ export class InvoiceAddTimeComponent implements OnDestroy {
       .then((entries: InvoiceTimeEntry[]) => {
         if (!Array.isArray(entries)) return;
 
-        entries.forEach((time: InvoiceTimeEntry) => {  
+        entries.forEach((time: InvoiceTimeEntry) => {
           const t = time.record;
-          const input = document.getElementById(
-            'invoice_hrs_' + t.id,
-          ) as HTMLInputElement;
-          const hrs = input
-            ? parseFloat(input.value) || 0
-            : (t.hoursApproved ?? t.hours);
+          const hrs = this.invoiceHrs(t);
 
           if (shouldSelectAll) {
             this.selectedTimes.set(t.id, hrs);
@@ -196,6 +186,10 @@ export class InvoiceAddTimeComponent implements OnDestroy {
       .catch((err: unknown) => {
         console.error('Failed to resolve times stream:', err);
       });
+  }
+
+  private invoiceHrs(time: GetTimeRecordV1): number {
+    return time.hoursInvoiced ?? time.hoursApproved ?? time.hours;
   }
 
   private recalculateInvoiceTotals(): void {
