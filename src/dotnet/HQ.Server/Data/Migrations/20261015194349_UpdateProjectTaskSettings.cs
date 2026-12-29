@@ -17,9 +17,9 @@ namespace HQ.Server.Data.Migrations
                 nullable: false,
                 defaultValue: 0);
 
-            // Carry over the old boolean so projects that required a task don't silently become Disabled
+            // All existing projects start as Optional; the old require_task flag is discarded
             migrationBuilder.Sql(
-                "UPDATE projects SET task_requirement = 2 WHERE require_task;");
+                "UPDATE projects SET task_requirement = 1;");
 
             migrationBuilder.DropColumn(
                 name: "require_task",
