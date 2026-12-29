@@ -501,10 +501,6 @@ namespace HQ.Server.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("quote_id");
 
-                    b.Property<bool>("RequireTask")
-                        .HasColumnType("boolean")
-                        .HasColumnName("require_task");
-
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("date")
                         .HasColumnName("start_date");
@@ -512,6 +508,10 @@ namespace HQ.Server.Data.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");
+
+                    b.Property<int>("TaskRequirement")
+                        .HasColumnType("integer")
+                        .HasColumnName("task_requirement");
 
                     b.Property<decimal>("TimeEntryMaxHours")
                         .HasColumnType("numeric")

@@ -1,7 +1,7 @@
 <div class="h-[calc(100dvh-106px)] fixed top-70 left-0 w-full flex flex-col">
   <div class="flex justify-between gap-[20px]">
     <div class="pb-3 px-5">
-      <h1 class="font-rajdhani font-semibold text-3xl">Invoice Details</h1>
+      <h1 class="font-rajdhani font-semibold text-3xl">Invoice Time</h1>
       <div>
         <div
           class="flex flex-col xl:flex-row xl:justify-between xl:items-center"
@@ -10,18 +10,26 @@
             @if (invoice$ | async; as invoice) {
               <div class="text-gray-50">
                 {{ invoice.invoiceNumber }}
+                @if (currentClient$ | async; as client) {
+                  |
+                  <a [routerLink]="['/clients', client.id]" class="underline">{{
+                    client.name
+                  }}</a>
+                }
               </div>
             }
             @if (currentClient$ | async; as client) {
               <div class="text-gray-50">
                 Client Email: {{ client.billingEmail || "None" }}
               </div>
-              <div class="text-gray-50">
-                Official Client Name -
-                <a [routerLink]="['/clients', client.id]" class="underline">{{
-                  client.officialName
-                }}</a>
-              </div>
+              @if (client.officialName) {
+                <div class="text-gray-50">
+                  Official Client Name -
+                  <a [routerLink]="['/clients', client.id]" class="underline">{{
+                    client.officialName
+                  }}</a>
+                </div>
+              }
             }
           </div>
         </div>
@@ -139,7 +147,13 @@
           <button
             type="button"
             (click)="toAddTime()"
-            class="inline-block text-center px-2 py-2 border rounded min-w-[120px] font-normal border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600 text-white"
+            [disabled]="isRemovingTimes"
+            [ngClass]="{
+              'border-gray-500 bg-gray-500': isRemovingTimes,
+              'border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600':
+                !isRemovingTimes,
+            }"
+            class="inline-block text-center px-2 py-2 border rounded min-w-[120px] font-normal text-white"
             title="Add new time entries"
           >
             +Time
@@ -153,49 +167,23 @@
                 ? 'No time entries selected to remove from invoice'
                 : 'Remove time entrie(s) from invoice'
             "
-            [disabled]="deleteBtnDisabled"
+            [disabled]="deleteBtnDisabled || isRemovingTimes"
             [ngClass]="{
-              'text-gray-50 border-gray-500 bg-gray-500 ': deleteBtnDisabled,
+              'text-gray-50 border-gray-500 bg-gray-500 ':
+                deleteBtnDisabled || isRemovingTimes,
               'border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600 text-white':
-                !deleteBtnDisabled,
+                !deleteBtnDisabled && !isRemovingTimes,
             }"
             class="inline-block text-center px-2 py-2 border rounded min-w-[120px] font-normal border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600 text-white"
             (click)="deleteFromInvoice()"
           >
-            Remove Time
+            {{ isRemovingTimes ? "Removing..." : "Remove Time" }}
           </button>
         }
       </div>
     </div>
   </div>
 
-  <div class="grid gap-0 relative">
-    <main class="flex flex-col bg-black-alt overflow-y-auto">
-      <div
-        class="bg-black-alt border-steel-blue-600 border-t sticky top-0 flex h-[53px] z-50"
-      >
-        <div
-          class="w-full flex flex-row border-b border-black justify-between pe-5"
-        >
-          <div class="flex pt-[23px]">
-            <a
-              href="#"
-              routerLink="../details"
-              class="w-full min-w-[107px] text-center whitespace-nowrap px-3 py-1 font-bold hover:border-gray-100"
-              >Details</a
-            >
-            <a
-              href="#"
-              routerLink="./"
-              routerLinkActive="border-gray-100"
-              class="w-full min-w-[107px] text-center whitespace-nowrap px-3 py-1 font-bold border-b border-gray-100 hover:border-gray-100"
-              >Time</a
-            >
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
   <div class="overflow-scroll flex-auto bg-black-alt">
     <hq-table
       [withPagination]="false"
@@ -213,6 +201,7 @@
                   id="all_time_checkbox"
                   title="Select All"
                   [checked]="isAllChecked$ | async"
+                  [disabled]="isRemovingTimes"
                   type="checkbox"
                   (change)="toggleAllEntries($event)"
                 />
@@ -283,9 +272,11 @@
             Hrs
           </th>
           <th
-            width="100px"
+            width="140px"
             scope="col"
-            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 min-w-[100px]"
+            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 cursor-pointer min-w-[140px]"
+            [hq-sort-header]="sortColumn.HoursInvoiced"
+            (click)="onSortClick(sortColumn.HoursInvoiced)"
           >
             Invoice Hrs
           </th>
@@ -365,6 +356,7 @@
                       id="time_checkbox_{{ time.id }}"
                       title="Select Entry"
                       [checked]="isChecked(time.id)"
+                      [disabled]="isRemovingTimes"
                       type="checkbox"
                       (click)="updateTimeSelection(time)"
                     />
@@ -421,6 +413,7 @@
                 ) {
                   <button
                     type="button"
+                    [disabled]="isRemovingTimes"
                     class="h-[30px] px-2 py-2 rounded w-full"
                     title="Delete Entry from Invoice"
                     (click)="openRemoveTimeModal(time.id)"

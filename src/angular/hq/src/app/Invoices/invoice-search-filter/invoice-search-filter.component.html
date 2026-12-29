@@ -5,6 +5,21 @@
   ></hq-search-input>
   <div class="relative flex flex-col w-full max-w-[220px]">
     <hq-select-input
+      [autocomplete]="true"
+      label="&nbsp;"
+      [formControl]="invoiceService.clientId"
+      variant="primary"
+    >
+      <ng-template [hqSelectInputOption]="null">All Clients</ng-template>
+      @for (client of clients$ | async; track client.id) {
+        <ng-template [hqSelectInputOption]="client.id">{{
+          client.name
+        }}</ng-template>
+      }
+    </hq-select-input>
+  </div>
+  <div class="relative flex flex-col w-full max-w-[220px]">
+    <hq-select-input
       (change)="showHideDates()"
       [autocomplete]="false"
       label="&nbsp;"

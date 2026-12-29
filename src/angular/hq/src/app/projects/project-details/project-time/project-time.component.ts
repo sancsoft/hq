@@ -6,6 +6,7 @@ import {
   debounceTime,
   map,
   switchMap,
+  tap,
 } from 'rxjs';
 import { Observable } from 'rxjs';
 import { SortColumn } from '../../../models/PSR/get-psr-time-v1';
@@ -25,12 +26,13 @@ import { ProjectDetailsSearchService } from '../project-details-search.service';
   templateUrl: './project-time.component.html',
 })
 export class ProjectTimeComponent {
-  psrTimes$?: Observable<[GetPSRTimeRecordV1] | null>;
+  psrTimes$?: Observable<GetPSRTimeRecordV1[] | null>;
   psrId$: Observable<string | null>;
   timeStatus = TimeStatus;
   sortOption$: BehaviorSubject<SortColumn>;
   sortDirection$: BehaviorSubject<SortDirection>;
 
+  loading = new BehaviorSubject<boolean>(true);
   sortColumn = SortColumn;
   sortDirection = SortDirection;
 
@@ -51,6 +53,7 @@ export class ProjectTimeComponent {
     });
     const apiResponse$ = request$.pipe(
       debounceTime(500),
+      tap(() => this.loading.next(true)),
       switchMap(({ projectStatusReportId, sortBy, sortDirection, search }) => {
         const params: Partial<GetPSRTimeRequestV1> = {
           ProjectStatusReportId: projectStatusReportId!,
@@ -62,6 +65,7 @@ export class ProjectTimeComponent {
         }
         return this.hqService.getPSRTimeV1(params);
       }),
+      tap(() => this.loading.next(false)),
     );
     this.psrTimes$ = apiResponse$.pipe(map((response) => response.records));
   }

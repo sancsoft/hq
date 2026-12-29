@@ -13,8 +13,8 @@ namespace HQ.Abstractions.Invoices
             public string? Search { get; set; }
             public Guid? Id { get; set; }
             public Guid? clientId { get; set; }
-            public SortColumn SortBy { get; set; } = SortColumn.ClientName;
-            public SortDirection SortDirection { get; set; } = SortDirection.Asc;
+            public SortColumn SortBy { get; set; } = SortColumn.Date;
+            public SortDirection SortDirection { get; set; } = SortDirection.Desc;
             public Period? Period { get; set; }
             public DateOnly? StartDate { get; set; }
             public DateOnly? EndDate { get; set; }
@@ -26,6 +26,7 @@ namespace HQ.Abstractions.Invoices
             Total = 3,
             TotalApprovedHours = 4,
             Date = 5,
+            InvoicedHours = 6,
         }
 
         public class Response : PagedResponseV1<Record>;
@@ -38,7 +39,8 @@ namespace HQ.Abstractions.Invoices
             public string? InvoiceNumber { get; set; }
             public decimal Total { get; set; }
             public decimal TotalApprovedHours { get; set; }
-            public DateOnly CreatedAt { get; set; }
+            public decimal InvoicedHours { get; set; }
+            public DateTime CreatedAt { get; set; }
         }
     }
 }

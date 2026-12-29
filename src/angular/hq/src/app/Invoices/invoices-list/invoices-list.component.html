@@ -10,39 +10,47 @@
   <thead>
     <tr class="sticky top-0 text-left">
       <th
+        width="120px"
         scope="col"
         class="bg-blue-900 border-steel-blue-600 border-y py-3 pl-5 cursor-pointer"
-        [hq-sort-header]="sortColumn.ClientName"
+        [hq-sort-header]="sortColumn.Date"
       >
-        Client Name
+        Date
       </th>
       <th
         scope="col"
         class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer"
         [hq-sort-header]="sortColumn.InvoiceNumber"
       >
-        Invoices Number
+        Invoice
       </th>
       <th
         scope="col"
         class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer"
+        [hq-sort-header]="sortColumn.ClientName"
+      >
+        Client
+      </th>
+      <th
+        scope="col"
+        class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer text-right"
+        [hq-sort-header]="sortColumn.InvoicedHours"
+      >
+        Invoiced Hours
+      </th>
+      <th
+        scope="col"
+        class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer text-right"
         [hq-sort-header]="sortColumn.Total"
       >
-        Total
+        Total Hours
       </th>
       <th
         scope="col"
-        class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer"
+        class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer text-right"
         [hq-sort-header]="sortColumn.TotalApprovedHours"
       >
-        Total Approved Hours
-      </th>
-      <th
-        scope="col"
-        class="bg-blue-900 border-steel-blue-600 border-y py-3 cursor-pointer"
-        [hq-sort-header]="sortColumn.Date"
-      >
-        Date
+        Approved Hours
       </th>
       <th
         scope="col"
@@ -55,7 +63,7 @@
             class="inline-block text-center px-2 py-2 border border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600 text-white rounded min-w-[120px] font-normal"
           >
             <i class="bi bi-plus"></i>
-            Invoices
+            Invoice
           </button>
         }
       </th>
@@ -64,16 +72,28 @@
   <tbody hq-table-body>
     @for (invoice of invoiceListService.records$ | async; track invoice.id) {
       <tr>
-        <td>{{ invoice.clientName }}</td>
+        <td class="whitespace-nowrap">{{ invoice.date }}</td>
         <td>{{ invoice.invoiceNumber }}</td>
-        <td>{{ invoice.total }}</td>
-        <td>{{ invoice.totalApprovedHours }}</td>
-        <td>{{ invoice.date }}</td>
+        <td>{{ invoice.clientName }}</td>
+        <td class="text-right">
+          {{ invoice.invoicedHours | number: "0.2-2" }}
+        </td>
+        <td class="text-right">{{ invoice.total | number: "0.2-2" }}</td>
+        <td class="text-right">
+          {{ invoice.totalApprovedHours | number: "0.2-2" }}
+        </td>
         <td class="text-right">
           <div class="text-nowrap divide-x divide-teal-200">
+            @if ([HQRole.Executive, HQRole.Administrator] | inRole | async) {
+              <a
+                [routerLink]="[invoice.id, 'details']"
+                class="text-teal-200 hover:text-teal-300 pr-3"
+                >EDIT</a
+              >
+            }
             <a
-              class="text-teal-200 hover:text-teal-300"
-              [routerLink]="[invoice.id, 'details']"
+              class="text-teal-200 hover:text-teal-300 pl-3"
+              [routerLink]="[invoice.id, 'time']"
               >VIEW
             </a>
           </div>

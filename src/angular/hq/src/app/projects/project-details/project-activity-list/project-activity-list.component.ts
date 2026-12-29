@@ -17,7 +17,6 @@ import { APIError } from '../../../errors/apierror';
 import { ActivatedRoute } from '@angular/router';
 import { ToastService } from '../../../services/toast.service';
 import { HQRole } from '../../../enums/hqrole';
-import { InRolePipe } from '../../../pipes/in-role.pipe';
 
 interface Form {
   name: FormControl<string>;
@@ -25,13 +24,7 @@ interface Form {
 
 @Component({
   selector: 'hq-project-activity-list',
-  imports: [
-    CoreModule,
-    ReactiveFormsModule,
-    FormsModule,
-    CommonModule,
-    InRolePipe,
-  ],
+  imports: [CoreModule, ReactiveFormsModule, FormsModule, CommonModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './project-activity-list.component.html',
 })
@@ -131,6 +124,7 @@ export class ProjectActivityListComponent {
         );
         this.projectDetailsService.refresh();
         this.form.controls.name.setValue('');
+        this.form.controls.name.markAsUntouched();
       } else {
         this.apiErrors.length = 0;
         this.apiErrors.push(
@@ -138,10 +132,8 @@ export class ProjectActivityListComponent {
         );
       }
     } catch (err) {
-      console.log(err);
       if (err instanceof APIError) {
         this.apiErrors = err.errors;
-        console.log(this.apiErrors);
       } else {
         this.apiErrors = ['An unexpected error has occurred.'];
       }
