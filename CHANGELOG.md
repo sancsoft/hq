@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-29
+
+### Changed
+
+- **PSR Time Accept Performance** — Accepting PSR time now uses a single set-based update instead of loading and updating each entry individually
+  - Status, date, and charge-code filtering happens in the database query instead of in memory
+  - Accepting behavior is unchanged: only Submitted, Resubmitted, and Unsubmitted entries in the PSR period are accepted, and manually set approved hours are preserved
+
 ## [0.6.9] - 2026-12-29
 
 ### Changed
@@ -947,7 +955,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release.
 
-[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.9...HEAD
+[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.10...HEAD
+[0.6.10]: https://github.com/sancsoft/hq/compare/v0.6.9...v0.6.10
 [0.6.9]: https://github.com/sancsoft/hq/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/sancsoft/hq/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/sancsoft/hq/compare/v0.6.6...v0.6.7
