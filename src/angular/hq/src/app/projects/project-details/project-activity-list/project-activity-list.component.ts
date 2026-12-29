@@ -17,7 +17,6 @@ import { APIError } from '../../../errors/apierror';
 import { ActivatedRoute } from '@angular/router';
 import { ToastService } from '../../../services/toast.service';
 import { HQRole } from '../../../enums/hqrole';
-import { InRolePipe } from '../../../pipes/in-role.pipe';
 
 interface Form {
   name: FormControl<string>;

@@ -21,7 +21,6 @@ import {
   //GetStaffV1Request,
 } from '../../../models/staff-members/get-staff-member-v1';
 import { HQRole } from '../../../enums/hqrole';
-import { InRolePipe } from '../../../pipes/in-role.pipe';
 
 interface Form {
   staffId: FormControl<string>;
