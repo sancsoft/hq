@@ -394,6 +394,15 @@ export class StaffDashboardTimeEntryComponent
 
   private applyTaskState(): void {
     const task = this.form.controls.task;
+    // When the whole form is disabled (e.g. past the staff cut-off date) the task
+    // control must stay disabled too, otherwise enabling it here would make it the
+    // only editable field on the form.
+    if (!this.form.enabled) {
+      task.removeValidators(Validators.required);
+      task.disable({ emitEvent: false });
+      task.updateValueAndValidity({ emitEvent: false });
+      return;
+    }
     if (this.lastTaskRequirement === TaskRequirement.Required) {
       task.addValidators(Validators.required);
       task.enable({ emitEvent: false });

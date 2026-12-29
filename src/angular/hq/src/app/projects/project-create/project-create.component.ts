@@ -62,7 +62,7 @@ interface Form {
   status: FormControl<ProjectStatus | null>;
   totalHours: FormControl<number | null>;
   projectNumber: FormControl<number | null>;
-  requireTask: FormControl<TaskRequirement | null>;
+  taskRequirement: FormControl<TaskRequirement | null>;
 }
 @Component({
   selector: 'hq-project-create',
@@ -102,7 +102,7 @@ export class ProjectCreateComponent implements OnDestroy, OnInit {
       billable: new FormControl(true, { nonNullable: true }),
       bookingHours: new FormControl(null, [Validators.required]),
       projectNumber: new FormControl(null),
-      requireTask: new FormControl(TaskRequirement.Optional, { nonNullable: true }),
+      taskRequirement: new FormControl(TaskRequirement.Optional, { nonNullable: true }),
     },
     { validators: this.dateRangeValidator },
   );

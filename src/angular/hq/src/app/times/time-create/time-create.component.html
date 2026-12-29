@@ -193,7 +193,7 @@
                       [ngClass]="{
                         'border-gray-500 text-gray-450': form.controls.Task.disabled,
                         'border-red-700 focus:border-red-700':
-                          (requireTask$ | async) === taskRequirement.Required || (!form.controls.Task.disabled && form.controls.Task.errors && form.touched),
+                          (requireTask$ | async) === taskRequirement.Required && !form.controls.Task.disabled && form.controls.Task.errors && form.touched,
                         'focus:border-white placeholder:text-gray-100':
                           !form.controls.Task.disabled && (!form.controls.Task.errors || !form.touched),
                       }"
@@ -202,9 +202,9 @@
                       aria-label="Task"
                       formControlName="Task"
                     />
-                    @if ((requireTask$ | async) === taskRequirement.Required ||
-                        (form.get("Task")?.touched &&
-                        form.get("Task")?.errors?.["required"])) {
+                    @if ((requireTask$ | async) === taskRequirement.Required &&
+                        form.get("Task")?.touched &&
+                        form.get("Task")?.errors?.["required"]) {
                         <span class="text-red-700 text-xs leading-normal inline-block">Task is required.</span>
                     }
                   </div>

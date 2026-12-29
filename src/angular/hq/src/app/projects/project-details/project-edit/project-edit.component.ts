@@ -61,7 +61,7 @@ interface Form {
   totalHours: FormControl<number | null>;
   projectNumber: FormControl<number | null>;
   timeEntryMaxHours: FormControl<number | null>;
-  requireTask: FormControl<TaskRequirement | null>;
+  taskRequirement: FormControl<TaskRequirement | null>;
 }
 
 @Component({
@@ -105,7 +105,7 @@ export class ProjectEditComponent implements OnInit, OnDestroy {
       billable: new FormControl(true, { nonNullable: true }),
       bookingHours: new FormControl(null, [Validators.required]),
       projectNumber: new FormControl(null),
-      requireTask: new FormControl(TaskRequirement.Optional, { nonNullable: true }),
+      taskRequirement: new FormControl(TaskRequirement.Optional, { nonNullable: true }),
     },
     { validators: this.dateRangeValidator },
   );
@@ -206,7 +206,7 @@ export class ProjectEditComponent implements OnInit, OnDestroy {
       billable: project.billable,
       bookingHours: project.projectBookingHours,
       projectNumber: project.projectNumber,
-      requireTask: project.taskRequirement,
+      taskRequirement: project.taskRequirement,
     });
 
     this.form.controls.quoteId.disable();
@@ -228,7 +228,7 @@ export class ProjectEditComponent implements OnInit, OnDestroy {
       if (this.form.valid) {
         const request = this.form.getRawValue();
         await firstValueFrom(
-          this.hqService.upsertProjectV1({ id: project.id, ...request, taskRequirement: request.requireTask }),
+          this.hqService.upsertProjectV1({ id: project.id, ...request }),
         );
 
         this.projectDetailsService.refresh();
