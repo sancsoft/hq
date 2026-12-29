@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-12-29
+
+### Fixed
+
+- List refresh on load — Charge code, client, holiday, PSR, and staff lists now refresh when the page loads instead of showing stale data
+
 ## [0.6.7] - 2026-12-29
 
 ### Added
@@ -932,7 +938,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release.
 
-[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.7...HEAD
+[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.8...HEAD
+[0.6.8]: https://github.com/sancsoft/hq/compare/v0.6.7...v0.6.8
 [0.6.7]: https://github.com/sancsoft/hq/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/sancsoft/hq/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/sancsoft/hq/compare/v0.6.4...v0.6.5
