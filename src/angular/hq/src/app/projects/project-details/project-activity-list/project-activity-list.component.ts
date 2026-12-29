@@ -139,10 +139,8 @@ export class ProjectActivityListComponent {
         );
       }
     } catch (err) {
-      console.log(err);
       if (err instanceof APIError) {
         this.apiErrors = err.errors;
-        console.log(this.apiErrors);
       } else {
         this.apiErrors = ['An unexpected error has occurred.'];
       }

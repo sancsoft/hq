@@ -25,7 +25,6 @@ import { BaseListService } from '../../../../core/services/base-list.service';
 import { TimeListService } from '../../../../times/time-list/TimeList.service';
 import { HQRole } from '../../../../enums/hqrole';
 import { InRolePipe } from '../../../../pipes/in-role.pipe';
-import { roundToNextQuarter } from '../../../../common/functions/round-to-next-quarter';
 import {
   AddTimesToInvoiceRequestV1,
   AddTimeToInvoiceRequestV1,
@@ -33,7 +32,6 @@ import {
 import { ToastService } from '../../../../services/toast.service';
 import { ModalService } from '../../../../services/modal.service';
 import { InvoiceTimeSearchFilterComponent } from '../invoice-time-search-filter/invoice-time-search-filter.component';
-import { SortIconComponent } from '../../../../common/sort-icon/sort-icon.component';
 
 interface InvoiceTimeEntry {
   record: GetTimeRecordV1;
@@ -90,12 +88,20 @@ export class InvoiceAddTimeComponent implements OnDestroy {
     private modalService: ModalService,
   ) {
     this.invoiceDetailsService.invoiced$.next(false);
-    this.invoiceDetailsService.sortOption$.subscribe((v) => {
-      this.timeService.sortOption$.next(v);
-    });
-    this.invoiceDetailsService.sortDirection$.subscribe((v) => {
-      this.timeService.sortDirection$.next(v);
-    });
+    this.invoiceDetailsService.sortOption$
+      .pipe(takeUntil(this.destroy))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (v) => this.timeService.sortOption$.next(v),
+        error: console.error,
+      });
+    this.invoiceDetailsService.sortDirection$
+      .pipe(takeUntil(this.destroy))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (v) => this.timeService.sortDirection$.next(v),
+        error: console.error,
+      });
     this.invoice$ = this.invoiceDetailsService.invoice$.pipe(
       map((invoice) => invoice),
       takeUntil(this.destroy),

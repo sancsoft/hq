@@ -104,12 +104,20 @@ export class InvoiceTimeListComponent implements OnDestroy {
     this.invoiceDetailsService.timeStatus.setValue(null);
     this.invoiceDetailsService.billable.setValue(null);
     this.invoiceDetailsService.selectedPeriod.setValue(2);
-    this.invoiceDetailsService.sortOption$.subscribe((v) => {
-      this.timeListService.sortOption$.next(v);
-    });
-    this.invoiceDetailsService.sortDirection$.subscribe((v) => {
-      this.timeListService.sortDirection$.next(v);
-    });
+    this.invoiceDetailsService.sortOption$
+      .pipe(takeUntil(this.destroy))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (v) => this.timeListService.sortOption$.next(v),
+        error: console.error,
+      });
+    this.invoiceDetailsService.sortDirection$
+      .pipe(takeUntil(this.destroy))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (v) => this.timeListService.sortDirection$.next(v),
+        error: console.error,
+      });
     this.invoiceDetailsService.refresh();
 
     this.invoice$ = this.invoiceDetailsService.invoice$.pipe(

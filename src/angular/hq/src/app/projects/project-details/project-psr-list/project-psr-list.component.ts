@@ -12,7 +12,6 @@ import {
   Observable,
   combineLatest,
   tap,
-  defer,
   finalize,
   map,
   switchMap,

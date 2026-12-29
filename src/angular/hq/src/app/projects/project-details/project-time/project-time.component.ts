@@ -4,7 +4,6 @@ import {
   BehaviorSubject,
   combineLatest,
   debounceTime,
-  finalize,
   map,
   switchMap,
   tap,
@@ -55,7 +54,6 @@ export class ProjectTimeComponent {
     const apiResponse$ = request$.pipe(
       debounceTime(500),
       tap(() => this.loading.next(true)),
-      tap(() => console.log('Request params:', arguments)),
       switchMap(({ projectStatusReportId, sortBy, sortDirection, search }) => {
         const params: Partial<GetPSRTimeRequestV1> = {
           ProjectStatusReportId: projectStatusReportId!,
@@ -67,11 +65,7 @@ export class ProjectTimeComponent {
         }
         return this.hqService.getPSRTimeV1(params);
       }),
-      map((response) => {
-        console.log('Response received, setting loading false');
-        this.loading.next(false);
-        return response;
-      }),
+      tap(() => this.loading.next(false)),
     );
     this.psrTimes$ = apiResponse$.pipe(map((response) => response.records));
   }

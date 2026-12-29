@@ -220,23 +220,22 @@ export class TimeEditComponent implements OnInit, OnDestroy {
       error: console.error,
     });
 
-    this.requireTask$
-      .pipe(takeUntil(this.destroyed$))
-      .subscribe((requirement) => {
+    this.requireTask$.pipe(takeUntil(this.destroyed$)).subscribe({
+      next: (requirement) => {
         this.lastTaskRequirement = requirement;
         this.applyTaskState();
-      });
+      },
+      error: console.error,
+    });
   }
 
   async submit() {
     this.form.markAllAsTouched();
-    console.log(this.form.value);
     if (this.form.invalid) {
       this.apiErrors = [];
       this.apiErrors = ['Invlid Form Error'];
       return;
     }
-    console.log('Form is valid');
 
     try {
       const request = this.form.value;

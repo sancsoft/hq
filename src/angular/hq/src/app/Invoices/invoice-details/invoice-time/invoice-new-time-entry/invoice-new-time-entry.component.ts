@@ -226,37 +226,52 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
         switchMap(() => this.filteredActivities$),
         takeUntil(this.destroyed$),
       )
-      .subscribe((activities) => {
-        const chargeCode = this.chargeCodes?.find(
-          (c) => c.id === this.form.value.chargeCodeId,
-        );
-        this.requireTask$.next(
-          chargeCode
-            ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
-            : TaskRequirement.Disabled,
-        );
-        if (activities.length === 0 && this.form.valid && this.form.dirty) {
-          this.hqInvoiceTimeChange.emit(this.form.value);
-          this.form.reset();
-          this.form.markAsPristine();
-        }
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (activities) => {
+          const chargeCode = this.chargeCodes?.find(
+            (c) => c.id === this.form.value.chargeCodeId,
+          );
+          this.requireTask$.next(
+            chargeCode
+              ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
+              : TaskRequirement.Disabled,
+          );
+          if (activities.length === 0 && this.form.valid && this.form.dirty) {
+            this.hqInvoiceTimeChange.emit(this.form.value);
+            this.form.reset();
+            this.form.markAsPristine();
+          }
+        },
+        error: console.error,
       });
 
     this.requireTask$
       .pipe(takeUntil(this.destroyed$))
-      .subscribe((requirement) => {
-        this.lastTaskRequirement = requirement;
-        this.applyTaskState();
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (requirement) => {
+          this.lastTaskRequirement = requirement;
+          this.applyTaskState();
+        },
+        error: console.error,
       });
 
     this.form.controls.hours.valueChanges
       .pipe(takeUntil(this.destroyed$))
-      .subscribe((hours) => {
-        if (hours != null && hours > 0) {
-          this.form.controls.invoicedHours.setValue(roundToNextQuarter(hours), {
-            emitEvent: false,
-          });
-        }
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (hours) => {
+          if (hours != null && hours > 0) {
+            this.form.controls.invoicedHours.setValue(
+              roundToNextQuarter(hours),
+              {
+                emitEvent: false,
+              },
+            );
+          }
+        },
+        error: console.error,
       });
   }
 
@@ -281,7 +296,6 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
 
   async saveChargeCode() {
     if (this.form.value.chargeCodeId != null) {
-      console.log('Save charge code');
       const chargeCode = this.chargeCodes?.find(
         (c) => c.id === this.form.value.chargeCodeId,
       );
@@ -382,7 +396,6 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
   }
 
   private setMaximumHours(maxTime?: number): void {
-    console.log(maxTime);
     const maxTimeEntry = maxTime ?? this.time?.maximumTimeEntryHours;
     if (maxTimeEntry !== undefined && maxTimeEntry !== null) {
       this.form.controls.hours.setValidators([

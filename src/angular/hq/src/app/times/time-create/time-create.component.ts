@@ -234,12 +234,13 @@ export class TimeCreateComponent implements OnDestroy {
       error: console.error,
     });
 
-    this.requireTask$
-      .pipe(takeUntil(this.destroyed$))
-      .subscribe((requirement) => {
+    this.requireTask$.pipe(takeUntil(this.destroyed$)).subscribe({
+      next: (requirement) => {
         this.lastTaskRequirement = requirement;
         this.applyTaskState();
-      });
+      },
+      error: console.error,
+    });
   }
 
   ngOnDestroy() {
@@ -249,13 +250,11 @@ export class TimeCreateComponent implements OnDestroy {
 
   async submit() {
     this.form.markAllAsTouched();
-    console.log(this.form.value);
     if (this.form.invalid) {
       this.apiErrors = [];
       this.apiErrors = ['Invlid Form Error'];
       return;
     }
-    console.log('Form is valid');
 
     try {
       const request = this.form.value;
@@ -280,13 +279,11 @@ export class TimeCreateComponent implements OnDestroy {
   }
 
   private setMaximumHours(maxTime?: number): void {
-    const maxTimeEntry = maxTime;
-    console.log('maxTimeEntry ', maxTimeEntry, maxTime);
-    if (maxTimeEntry !== undefined && maxTimeEntry !== null) {
+    if (maxTime !== undefined && maxTime !== null) {
       this.form.controls.Hours.setValidators([
         Validators.required,
         Validators.min(0.25),
-        Validators.max(maxTimeEntry),
+        Validators.max(maxTime),
       ]);
       this.form.controls.Hours.updateValueAndValidity();
     }

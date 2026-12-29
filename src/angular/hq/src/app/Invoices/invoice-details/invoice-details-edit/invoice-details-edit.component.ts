@@ -1,11 +1,9 @@
 import { Component, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import {
-  AbstractControl,
   FormControl,
   FormGroup,
   FormsModule,
   ReactiveFormsModule,
-  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -124,21 +122,11 @@ export class InvoiceDetailsEditComponent implements OnDestroy {
         );
       }
     } catch (err) {
-      console.log(err);
       if (err instanceof APIError) {
         this.apiErrors = err.errors;
-        console.log(this.apiErrors);
       } else {
         this.apiErrors = ['An unexpected error has occurred.'];
       }
-    }
-  }
-
-  async save() {
-    console.log(' Save hit');
-    if (this.invoiceFormGroup.valid && this.invoiceFormGroup.dirty) {
-      this.invoiceFormGroup.reset();
-      this.invoiceFormGroup.markAsPristine();
     }
   }
 }

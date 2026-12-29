@@ -158,15 +158,17 @@ export class StaffDashboardTimeEntryComponent
   ngOnInit(): void {
     this.staffDashboardService.canEdit$
       .pipe(takeUntil(this.destroyed$))
-      .subscribe((canEdit) => {
-        if (canEdit) {
-          this.form.enable({ emitEvent: false });
-        } else {
-          this.form.disable({ emitEvent: false });
-        }
-        this.applyTaskState();
+      .subscribe({
+        next: (canEdit) => {
+          if (canEdit) {
+            this.form.enable({ emitEvent: false });
+          } else {
+            this.form.disable({ emitEvent: false });
+          }
+          this.applyTaskState();
+        },
+        error: console.error,
       });
-    console.log(this.form);
 
     this.form.controls.chargeCodeId.valueChanges
       .pipe(takeUntil(this.destroyed$))
@@ -207,12 +209,13 @@ export class StaffDashboardTimeEntryComponent
         error: console.error,
       });
 
-    this.requireTask$
-      .pipe(takeUntil(this.destroyed$))
-      .subscribe((requirement) => {
+    this.requireTask$.pipe(takeUntil(this.destroyed$)).subscribe({
+      next: (requirement) => {
         this.lastTaskRequirement = requirement;
         this.applyTaskState();
-      });
+      },
+      error: console.error,
+    });
   }
 
   constructor(
@@ -312,7 +315,6 @@ export class StaffDashboardTimeEntryComponent
             ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional)
             : TaskRequirement.Disabled,
         );
-        console.log(chargeCode?.taskRequirement);
       }
       if (this.form.value.id) {
         // Force validation to run and highlight invalid fields red

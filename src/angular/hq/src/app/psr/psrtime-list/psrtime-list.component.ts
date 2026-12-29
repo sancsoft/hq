@@ -212,7 +212,6 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     ProjectActivitiesResponse$.pipe(first(), takeUntil(this.destroy)).subscribe(
       {
         next: (response) => {
-          console.log(response);
           psrService.projectActivities$.next(response.records);
           this.projectActivities$.next(response.records);
         },
@@ -718,7 +717,6 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     const notes = await firstValueFrom(
       this.modalService.prompt('Enter Notes', '', time?.rejectionNotes),
     );
-    console.log(notes);
     // if (actionTaken != true) {
     //   this.refresh$.next();
     //   return;
