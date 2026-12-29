@@ -47,7 +47,9 @@ export class InvoicesListComponent {
     private hqService: HQService,
     private route: ActivatedRoute,
     public invoiceListService: InvoiceListService,
-  ) {}
+  ) {
+    this.invoiceListService.refresh();
+  }
 
   goToPage(page: number) {
     this.invoiceListService.page.setValue(page);
