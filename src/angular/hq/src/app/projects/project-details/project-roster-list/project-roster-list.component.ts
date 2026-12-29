@@ -34,7 +34,6 @@ interface Form {
     ReactiveFormsModule,
     FormsModule,
     CommonModule,
-    InRolePipe,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './project-roster-list.component.html',

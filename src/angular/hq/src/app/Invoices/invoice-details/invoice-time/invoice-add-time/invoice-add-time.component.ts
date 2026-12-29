@@ -30,7 +30,6 @@ import {
   AddTimeToInvoiceRequestV1,
 } from '../../../../models/times/add-time-to-invoice-v1';
 import { ToastService } from '../../../../services/toast.service';
-import { ModalService } from '../../../../services/modal.service';
 import { InvoiceTimeSearchFilterComponent } from '../invoice-time-search-filter/invoice-time-search-filter.component';
 
 interface InvoiceTimeEntry {
@@ -85,7 +84,6 @@ export class InvoiceAddTimeComponent implements OnDestroy {
     private router: Router,
     private route: ActivatedRoute,
     private toastService: ToastService,
-    private modalService: ModalService,
   ) {
     this.invoiceDetailsService.invoiced$.next(false);
     this.invoiceDetailsService.sortOption$

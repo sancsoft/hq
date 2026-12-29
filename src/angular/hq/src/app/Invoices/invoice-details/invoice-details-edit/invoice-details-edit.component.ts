@@ -20,7 +20,6 @@ import { CoreModule } from '../../../core/core.module';
 import { GetChargeCodeRecordV1 } from '../../../models/charge-codes/get-chargecodes-v1';
 import { InvoiceDetaisService } from '../../service/invoice-details.service';
 import { GetInvoiceDetailsRecordV1 } from '../../../models/Invoices/get-invoice-details-v1';
-import { ModalService } from '../../../services/modal.service';
 import { ToastService } from '../../../services/toast.service';
 
 interface invoiceFormGroup {
@@ -68,7 +67,6 @@ export class InvoiceDetailsEditComponent implements OnDestroy {
     private router: Router,
     private route: ActivatedRoute,
     private invoiceDetailsService: InvoiceDetaisService,
-    private modalService: ModalService,
     private toastService: ToastService,
   ) {
     this.invoice$ = this.invoiceDetailsService.invoice$.pipe(

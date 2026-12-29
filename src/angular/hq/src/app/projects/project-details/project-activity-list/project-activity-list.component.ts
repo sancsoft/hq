@@ -30,7 +30,6 @@ interface Form {
     ReactiveFormsModule,
     FormsModule,
     CommonModule,
-    InRolePipe,
   ],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './project-activity-list.component.html',
