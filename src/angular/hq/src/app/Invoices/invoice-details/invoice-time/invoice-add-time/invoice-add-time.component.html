@@ -206,9 +206,11 @@
             Hrs
           </th>
           <th
-            width="100px"
+            width="140px"
             scope="col"
-            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3"
+            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 cursor-pointer min-w-[140px]"
+            [hq-sort-header]="sortColumn.HoursInvoiced"
+            (click)="onSortClick(sortColumn.HoursInvoiced)"
           >
             Invoice Hrs
           </th>
@@ -300,20 +302,11 @@
                 {{ time.record.hoursApproved ?? time.record.hours }}
               </td>
               <td class="border-b border-black px-2 py-2">
-                <input
-                  id="invoice_hrs_{{ time.record.id }}"
-                  title="invoiced hours"
-                  class="bg-blue-900 text-gray-100 placeholder-gray-100 border border-black px-1 w-12"
-                  [value]="
-                    time.record.hoursInvoiced ??
+                {{
+                  time.record.hoursInvoiced ??
                     time.record.hoursApproved ??
                     time.record.hours
-                  "
-                  (input)="updateInvoicedHours(time.record, $event)"
-                  type="number"
-                  step="0.25"
-                  min="0"
-                />
+                }}
               </td>
               <td class="border-b border-black px-3 py-2">
                 {{ time.record.description }}

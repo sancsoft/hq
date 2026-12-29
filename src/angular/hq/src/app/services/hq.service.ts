@@ -628,6 +628,16 @@ export class HQService {
       ),
     );
   }
+  adminUpsertTimeV1(request: Partial<updateTimeRequestV1>) {
+    return this.appSettings.apiUrl$.pipe(
+      switchMap((apiUrl) =>
+        this.http.post<UpdateTimeResponseV1>(
+          `${apiUrl}/v1/TimeEntries/AdminUpsertTimeV1`,
+          request,
+        ),
+      ),
+    );
+  }
   upsertTimeStatusUnsubmittedV1(
     request: Partial<UpsertTimeStatusUnsubmittedRequestV1>,
   ) {

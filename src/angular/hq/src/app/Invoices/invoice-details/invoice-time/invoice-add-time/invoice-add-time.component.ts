@@ -25,13 +25,11 @@ import { BaseListService } from '../../../../core/services/base-list.service';
 import { TimeListService } from '../../../../times/time-list/TimeList.service';
 import { HQRole } from '../../../../enums/hqrole';
 import { InRolePipe } from '../../../../pipes/in-role.pipe';
-import { roundToNextQuarter } from '../../../../common/functions/round-to-next-quarter';
 import {
   AddTimesToInvoiceRequestV1,
   AddTimeToInvoiceRequestV1,
 } from '../../../../models/times/add-time-to-invoice-v1';
 import { ToastService } from '../../../../services/toast.service';
-import { ModalService } from '../../../../services/modal.service';
 import { InvoiceTimeSearchFilterComponent } from '../invoice-time-search-filter/invoice-time-search-filter.component';
 
 interface InvoiceTimeEntry {
@@ -86,9 +84,22 @@ export class InvoiceAddTimeComponent implements OnDestroy {
     private router: Router,
     private route: ActivatedRoute,
     private toastService: ToastService,
-    private modalService: ModalService,
   ) {
     this.invoiceDetailsService.invoiced$.next(false);
+    this.invoiceDetailsService.sortOption$
+      .pipe(takeUntil(this.destroy))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (v) => this.timeService.sortOption$.next(v),
+        error: console.error,
+      });
+    this.invoiceDetailsService.sortDirection$
+      .pipe(takeUntil(this.destroy))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (v) => this.timeService.sortDirection$.next(v),
+        error: console.error,
+      });
     this.invoice$ = this.invoiceDetailsService.invoice$.pipe(
       map((invoice) => invoice),
       takeUntil(this.destroy),
@@ -135,12 +146,7 @@ export class InvoiceAddTimeComponent implements OnDestroy {
   }
 
   updateTimeSelection(time: GetTimeRecordV1) {
-    const input = document.getElementById(
-      'invoice_hrs_' + time.id,
-    ) as HTMLInputElement;
-    const hrs = input
-      ? parseFloat(input.value) || 0
-      : (time.hoursInvoiced ?? time.hoursApproved ?? time.hours);
+    const hrs = this.invoiceHrs(time);
 
     if (
       (document.getElementById('time_checkbox_' + time.id) as HTMLInputElement)
@@ -159,40 +165,6 @@ export class InvoiceAddTimeComponent implements OnDestroy {
     this.selectionTrigger$.next();
   }
 
-  async updateInvoicedHours(time: GetTimeRecordV1, event: Event) {
-    const invoicedHours = (event.target as HTMLInputElement).value;
-    const roundedInvoicedHours = roundToNextQuarter(invoicedHours);
-
-    if (!time || invoicedHours == '') {
-      await firstValueFrom(
-        this.modalService.alert(
-          'Error',
-          'Please Add a time to your invoiced hours',
-        ),
-      );
-      return;
-    }
-
-    const request = {
-      id: time.id,
-      hoursInvoiced: roundedInvoicedHours,
-    };
-    //  Call API
-    const newTime = await firstValueFrom(
-      this.hqService.upsertTimeHoursInvoicedV1(request),
-    );
-    if (this.selectedTimes.has(newTime.id)) {
-      this.selectedTimes.set(newTime.id, newTime.hoursInvoiced);
-      let hrsSum = 0;
-      this.selectedTimes.forEach((t) => {
-        hrsSum += t;
-        console.log(hrsSum);
-      });
-      this.selectedHrs = hrsSum;
-    }
-    this.toastService.show('Updated', 'Invoiced hours have been updated.');
-  }
-
   toggleAllEntries(event: Event): void {
     const shouldSelectAll = (event.target as HTMLInputElement).checked;
 
@@ -202,10 +174,7 @@ export class InvoiceAddTimeComponent implements OnDestroy {
 
         entries.forEach((time: InvoiceTimeEntry) => {
           const t = time.record;
-          const input = document.getElementById(
-            'invoice_hrs_' + t.id,
-          ) as HTMLInputElement;
-          const hrs = input ? parseFloat(input.value) : 0;
+          const hrs = this.invoiceHrs(t);
 
           if (shouldSelectAll) {
             this.selectedTimes.set(t.id, hrs);
@@ -221,6 +190,10 @@ export class InvoiceAddTimeComponent implements OnDestroy {
       .catch((err: unknown) => {
         console.error('Failed to resolve times stream:', err);
       });
+  }
+
+  private invoiceHrs(time: GetTimeRecordV1): number {
+    return time.hoursInvoiced ?? time.hoursApproved ?? time.hours;
   }
 
   private recalculateInvoiceTotals(): void {
