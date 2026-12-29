@@ -73,9 +73,7 @@ export class ProjectTimeComponent {
         return response;
       }),
     );
-    this.psrTimes$ = apiResponse$.pipe(
-      map((response) => response.records),
-    );
+    this.psrTimes$ = apiResponse$.pipe(map((response) => response.records));
   }
   onSortClick(sortColumn: SortColumn) {
     if (this.sortOption$.value == sortColumn) {

@@ -98,7 +98,12 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     switchMap((id) =>
       this.hqService
         .getProjectsV1({ id })
-        .pipe(map((response) => response.records[0]?.taskRequirement ?? TaskRequirement.Optional)),
+        .pipe(
+          map(
+            (response) =>
+              response.records[0]?.taskRequirement ?? TaskRequirement.Optional,
+          ),
+        ),
     ),
     shareReplay({ bufferSize: 1, refCount: false }),
   );
@@ -471,7 +476,8 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
 
   async updateTask(timeId: string, event: Event) {
     const task = (event.target as HTMLInputElement).value;
-    const requireTask = (await firstValueFrom(this.requireTask$)) ?? TaskRequirement.Optional;
+    const requireTask =
+      (await firstValueFrom(this.requireTask$)) ?? TaskRequirement.Optional;
     const psrId = await firstValueFrom(this.psrId$);
     const time = await firstValueFrom(
       this.time$.pipe(map((times) => times.find((x) => x.id == timeId))),

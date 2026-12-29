@@ -104,10 +104,10 @@ export class InvoiceTimeListComponent implements OnDestroy {
     this.invoiceDetailsService.timeStatus.setValue(null);
     this.invoiceDetailsService.billable.setValue(null);
     this.invoiceDetailsService.selectedPeriod.setValue(2);
-    this.invoiceDetailsService.sortOption$.subscribe(v => {
+    this.invoiceDetailsService.sortOption$.subscribe((v) => {
       this.timeListService.sortOption$.next(v);
     });
-    this.invoiceDetailsService.sortDirection$.subscribe(v => {
+    this.invoiceDetailsService.sortDirection$.subscribe((v) => {
       this.timeListService.sortDirection$.next(v);
     });
     this.invoiceDetailsService.refresh();

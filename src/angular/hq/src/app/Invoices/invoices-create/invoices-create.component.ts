@@ -46,16 +46,14 @@ export class InvoicesCreateComponent implements OnInit, OnDestroy {
 
   apiErrors: string[] = [];
 
-  form = new FormGroup<Form>(
-    {
-      clientId: new FormControl(null, [Validators.required]),
-      invoiceNumber: new FormControl(null, [Validators.required]),
-      date: new FormControl(localISODate(), {
-        nonNullable: true,
-        validators: [Validators.required],
-      }),
-    }
-  );
+  form = new FormGroup<Form>({
+    clientId: new FormControl(null, [Validators.required]),
+    invoiceNumber: new FormControl(null, [Validators.required]),
+    date: new FormControl(localISODate(), {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+  });
 
   constructor(
     private hqService: HQService,

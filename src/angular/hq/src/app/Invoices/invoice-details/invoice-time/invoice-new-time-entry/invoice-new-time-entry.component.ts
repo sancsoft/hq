@@ -221,38 +221,43 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
       takeUntil(this.destroyed$),
     );
 
-    this.chargeCodeSelected.pipe(
-      switchMap(() => this.filteredActivities$),
-      takeUntil(this.destroyed$)
-    ).subscribe(activities => {
-      const chargeCode = this.chargeCodes?.find(
-        (c) => c.id === this.form.value.chargeCodeId,
-      );
-      this.requireTask$.next( chargeCode ? (chargeCode.taskRequirement ?? TaskRequirement.Optional) : TaskRequirement.Disabled, );
-      if (activities.length === 0 && this.form.valid && this.form.dirty) {
-        this.hqInvoiceTimeChange.emit(this.form.value);
-        this.form.reset();
-        this.form.markAsPristine();
-      }
-    });
+    this.chargeCodeSelected
+      .pipe(
+        switchMap(() => this.filteredActivities$),
+        takeUntil(this.destroyed$),
+      )
+      .subscribe((activities) => {
+        const chargeCode = this.chargeCodes?.find(
+          (c) => c.id === this.form.value.chargeCodeId,
+        );
+        this.requireTask$.next(
+          chargeCode
+            ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
+            : TaskRequirement.Disabled,
+        );
+        if (activities.length === 0 && this.form.valid && this.form.dirty) {
+          this.hqInvoiceTimeChange.emit(this.form.value);
+          this.form.reset();
+          this.form.markAsPristine();
+        }
+      });
 
     this.requireTask$
       .pipe(takeUntil(this.destroyed$))
       .subscribe((requirement) => {
         this.lastTaskRequirement = requirement;
         this.applyTaskState();
-    });
+      });
 
     this.form.controls.hours.valueChanges
       .pipe(takeUntil(this.destroyed$))
-      .subscribe(hours => {
+      .subscribe((hours) => {
         if (hours != null && hours > 0) {
-          this.form.controls.invoicedHours.setValue(
-            roundToNextQuarter(hours),
-            { emitEvent: false }
-          );
+          this.form.controls.invoicedHours.setValue(roundToNextQuarter(hours), {
+            emitEvent: false,
+          });
         }
-    });
+      });
   }
 
   async onEnter(target: EventTarget | null) {
@@ -282,7 +287,11 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
       );
       const maxTimeEntryHours = chargeCode?.maximumTimeEntryHours ?? 4;
       this.setMaximumHours(maxTimeEntryHours);
-      this.requireTask$.next( chargeCode ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional) : TaskRequirement.Disabled, );
+      this.requireTask$.next(
+        chargeCode
+          ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional)
+          : TaskRequirement.Disabled,
+      );
       const taskControl = this.form.controls.task;
       if (chargeCode?.taskRequirement === TaskRequirement.Required) {
         taskControl.addValidators(Validators.required);
@@ -300,7 +309,7 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
           activityId: null,
         });
       } else {
-        this.requireTask$.next(TaskRequirement.Disabled); 
+        this.requireTask$.next(TaskRequirement.Disabled);
         this.form.patchValue({
           clientId: null,
           projectId: null,
@@ -309,10 +318,8 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
           activityId: null,
         });
       }
-    }
-    else
-    {
-      this.requireTask$.next(TaskRequirement.Disabled); 
+    } else {
+      this.requireTask$.next(TaskRequirement.Disabled);
       this.form.patchValue({
         clientId: null,
         projectId: null,
@@ -332,7 +339,11 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
         const chargeCode = this.chargeCodes?.find((t) => t.id === id);
         const maxTimeEntryHours = chargeCode?.maximumTimeEntryHours ?? 4;
         this.setMaximumHours(maxTimeEntryHours);
-        this.requireTask$.next( chargeCode ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional) : TaskRequirement.Disabled, );
+        this.requireTask$.next(
+          chargeCode
+            ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional)
+            : TaskRequirement.Disabled,
+        );
       }
       if (this.form.value.id) {
         // Force validation to run and highlight invalid fields red

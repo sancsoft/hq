@@ -11,10 +11,10 @@
               <div class="text-gray-50">
                 {{ invoice.invoiceNumber }}
                 @if (currentClient$ | async; as client) {
-                |
-                <a [routerLink]="['/clients', client.id]" class="underline">{{
-                  client.name
-                }}</a>
+                  |
+                  <a [routerLink]="['/clients', client.id]" class="underline">{{
+                    client.name
+                  }}</a>
                 }
               </div>
             }
@@ -22,8 +22,7 @@
               <div class="text-gray-50">
                 Client Email: {{ client.billingEmail || "None" }}
               </div>
-              @if(client.officialName)
-              {
+              @if (client.officialName) {
                 <div class="text-gray-50">
                   Official Client Name -
                   <a [routerLink]="['/clients', client.id]" class="underline">{{
@@ -177,7 +176,7 @@
       </div>
     </div>
   </div>
-  
+
   <div class="overflow-scroll flex-auto bg-black-alt">
     <hq-table
       [withPagination]="false"

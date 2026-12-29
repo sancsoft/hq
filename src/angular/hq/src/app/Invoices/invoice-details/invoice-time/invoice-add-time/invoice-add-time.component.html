@@ -302,7 +302,11 @@
                 {{ time.record.hoursApproved ?? time.record.hours }}
               </td>
               <td class="border-b border-black px-2 py-2">
-                {{ time.record.hoursInvoiced ?? time.record.hoursApproved ?? time.record.hours }}
+                {{
+                  time.record.hoursInvoiced ??
+                    time.record.hoursApproved ??
+                    time.record.hours
+                }}
               </td>
               <td class="border-b border-black px-3 py-2">
                 {{ time.record.description }}

@@ -52,13 +52,11 @@ export class InvoiceDetailsEditComponent implements OnDestroy {
 
   apiErrors: string[] = [];
 
-  invoiceFormGroup = new FormGroup<invoiceFormGroup>(
-    {
-      clientId: new FormControl(null, [Validators.required]),
-      invoiceNumber: new FormControl(null, [Validators.required]),
-      date: new FormControl<string | null>(null),
-    }
-  );
+  invoiceFormGroup = new FormGroup<invoiceFormGroup>({
+    clientId: new FormControl(null, [Validators.required]),
+    invoiceNumber: new FormControl(null, [Validators.required]),
+    date: new FormControl<string | null>(null),
+  });
 
   clients$: Observable<GetClientRecordV1[]>;
   currentClient$: Observable<GetClientRecordV1>;

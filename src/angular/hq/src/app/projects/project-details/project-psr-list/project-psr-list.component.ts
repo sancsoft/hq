@@ -70,7 +70,10 @@ export class ProjectPsrListComponent {
       }),
       finalize(() => this.loading.next(false)),
     );
-    this.PSRWorkWeeks = apiResponse$.pipe(tap(() => this.loading.next(true)), map((response) => response.records));
+    this.PSRWorkWeeks = apiResponse$.pipe(
+      tap(() => this.loading.next(true)),
+      map((response) => response.records),
+    );
   }
   onSortClick(sortColumn: SortColumn) {
     if (this.sortOption$.value == sortColumn) {

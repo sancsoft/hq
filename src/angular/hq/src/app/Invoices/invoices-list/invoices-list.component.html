@@ -67,7 +67,9 @@
         <td>{{ invoice.invoiceNumber }}</td>
         <td>{{ invoice.clientName }}</td>
         <td class="text-right">{{ invoice.total | number: "0.2-2" }}</td>
-        <td class="text-right">{{ invoice.totalApprovedHours | number: "0.2-2" }}</td>
+        <td class="text-right">
+          {{ invoice.totalApprovedHours | number: "0.2-2" }}
+        </td>
         <td class="whitespace-nowrap">{{ invoice.date }}</td>
         <td class="text-right">
           <div class="text-nowrap divide-x divide-teal-200">

@@ -176,7 +176,11 @@ export class TimeCreateComponent implements OnDestroy {
     chargeCodeSelection$.pipe(takeUntil(this.destroyed$)).subscribe({
       next: ([chargeCodes, code]) => {
         const chargeCode = chargeCodes.find((t) => t.code === code);
-        this.requireTask$.next( chargeCode ? (chargeCode.taskRequirement ?? TaskRequirement.Optional) : TaskRequirement.Disabled, );
+        this.requireTask$.next(
+          chargeCode
+            ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
+            : TaskRequirement.Disabled,
+        );
       },
       error: console.error,
     });
@@ -235,9 +239,9 @@ export class TimeCreateComponent implements OnDestroy {
       .subscribe((requirement) => {
         this.lastTaskRequirement = requirement;
         this.applyTaskState();
-    });
+      });
   }
-  
+
   ngOnDestroy() {
     this.destroyed$.next();
     this.destroyed$.complete();
@@ -268,7 +272,7 @@ export class TimeCreateComponent implements OnDestroy {
       }
     }
   }
-  
+
   updateHours(event: Event) {
     const hours = (event.target as HTMLInputElement).value;
     const roundedHours = roundToNextQuarter(hours);
