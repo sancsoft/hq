@@ -5,8 +5,6 @@ using System.Text.RegularExpressions;
 
 using ClosedXML.Excel;
 
-using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 

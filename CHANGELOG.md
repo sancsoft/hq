@@ -7,6 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-29
+
+### Changed
+
+- **PSR Time Accept Performance** — Accepting PSR time now uses a single set-based update instead of loading and updating each entry individually
+  - Status, date, and charge-code filtering happens in the database query instead of in memory
+  - Accepting behavior is unchanged: only Submitted, Resubmitted, and Unsubmitted entries in the PSR period are accepted, and manually set approved hours are preserved
+
+## [0.6.9] - 2026-12-29
+
+### Changed
+
+- **Bulk Add Time to Invoice** — Bulk adding time now assigns invoiced hours on the server and sends only the selected IDs
+  - `HoursInvoiced` is set from approved hours, falling back to entered hours, when not already set
+  - The per-entry hours update call from the selection page is removed
+  - Removing time from an invoice no longer clears `HoursInvoiced`, so re-adding it preserves an edited value
+
+## [0.6.8] - 2026-12-29
+
+### Fixed
+
+- List refresh on load — Charge code, client, holiday, PSR, and staff lists now refresh when the page loads instead of showing stale data
+
+## [0.6.7] - 2026-12-29
+
+### Added
+
+- **Disable Recurring Email Jobs** — New `Server:DisableRecurringEmailJobs` config option (default `false`) stops the recurring staff reminder emails and the weekly staff-hours report, while leaving non-email recurring jobs and user-triggered emails unaffected
+
+## [0.6.6] - 2026-12-29
+
+### Added
+
+- **Project Task Requirement** — Projects now set tasks to Disabled, Optional, or Required, replacing the previous Require Task on/off flag
+  - Existing projects default to Optional
+  - The task field is disabled when tasks are Disabled and only validated as required when tasks are Required, across the timesheet, admin time forms, and PSR time list
+- **Invoice Management Updates** —
+  - Invoice create and edit forms now only require a client and invoice number (date defaults to today on create); Total and Total Approved Hours are calculated from the invoice's time entries instead of being entered manually, and creating an invoice redirects to its time page
+  - Invoice list shows Invoiced Hours, sorts by date descending by default, and uses deterministic secondary sorts; totals are calculated from associated time entries
+  - Invoice Hrs on the add time page is read-only and auto-populates from the invoiced, approved, or entered hours shown in the Invoice Hrs column, with sorting by invoice hours and newly created entries appearing at the top
+- **Admin Time Upsert Endpoint** — Separate administrator-only endpoint for creating and editing time entries with an explicit status
+- **Framework-Aware NuGet Update Script** — `src/dotnet/update-packages.cs` replaces `update-packages.sh` and updates packages to the newest version that supports the project's target framework instead of blindly moving to the latest version
+
+### Changed
+
+- Package and GitHub Actions updates
+- CsvHelper 34 migration — CSV imports, exports, and the time export were migrated to CsvHelper 34's record-map API, preserving existing import and export behavior
+- **New HQ Logo** — New logo used in the site header, favicon, email templates, and Keycloak login/account themes; README expanded with the logo, CI/CD badges, and project overview
+- PSR tab on the project details page renamed to "PSR Time"; loading and "No records found" states added to the PSR week and PSR time tables, and a "No matching records found" row is shown when search or filter results return zero
+- Table and header polish — Dates no longer wrap in table lists, active navigation links are bold, and the sign out button is full width in the header
+
+### Fixed
+
+- **Bulk Removal of Time from Invoices** — Removing multiple time entries from an invoice now works reliably and reports an error if any selected entry is missing or was not invoiced
+- **Time Status Clobbered on Edit** — Staff time create and edit no longer overwrite the entry's status; only the admin time endpoint changes status
+- **Missing Required Task or Activity on Submit** — Submitting time entries missing a required task or activity now fails with a clear error instead of silently skipping those entries
+- Invoice add time — Selected hours now use the invoiced/approved/hours value shown in the Invoice Hrs column, and the required red highlight is cleared after a new time entry is successfully submitted
+- "Invoice already exists" error now clears after the invoice is updated successfully
+- Validation error message no longer remains on the input fields after an activity is successfully created
+
 ## [0.6.5] - 2026-09-17
 
 ### Fixed
@@ -895,7 +955,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release.
 
-[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.5...HEAD
+[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.10...HEAD
+[0.6.10]: https://github.com/sancsoft/hq/compare/v0.6.9...v0.6.10
+[0.6.9]: https://github.com/sancsoft/hq/compare/v0.6.8...v0.6.9
+[0.6.8]: https://github.com/sancsoft/hq/compare/v0.6.7...v0.6.8
+[0.6.7]: https://github.com/sancsoft/hq/compare/v0.6.6...v0.6.7
+[0.6.6]: https://github.com/sancsoft/hq/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/sancsoft/hq/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/sancsoft/hq/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/sancsoft/hq/compare/v0.6.2...v0.6.3

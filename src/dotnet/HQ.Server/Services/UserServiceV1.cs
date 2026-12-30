@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 using System.Web;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -269,16 +268,15 @@ public class UserServiceV1
 
     public async Task<Result<ImportUsersV1.Response>> ImportUsersV1(ImportUsersV1.Request request, CancellationToken ct = default)
     {
-        var conf = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var options = new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim,
-            MissingFieldFound = null,
-            HeaderValidated = null
+            FormatProvider = CultureInfo.InvariantCulture,
+            HasHeader = true,
+            TrimWhitespace = true,
         };
 
         using var reader = new StreamReader(request.File);
-        using var csv = new CsvReader(reader, conf);
+        using var csv = CsvReader.Create(reader, options, leaveOpen: false);
 
         var records = csv.GetRecords<ImportUserRecord>()
             .OrderByDescending(t => t.Id.HasValue)
@@ -334,11 +332,6 @@ public class UserServiceV1
             Updated = updated,
             Failed = failed
         };
-    }
-
-    private class ImportUserRecord : UpsertUserV1.Request
-    {
-        public string? StaffName { get; set; }
     }
 
     private class KeycloakError

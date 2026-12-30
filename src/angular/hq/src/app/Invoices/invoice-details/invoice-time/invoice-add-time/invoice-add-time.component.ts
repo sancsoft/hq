@@ -25,10 +25,7 @@ import { BaseListService } from '../../../../core/services/base-list.service';
 import { TimeListService } from '../../../../times/time-list/TimeList.service';
 import { HQRole } from '../../../../enums/hqrole';
 import { InRolePipe } from '../../../../pipes/in-role.pipe';
-import {
-  AddTimesToInvoiceRequestV1,
-  AddTimeToInvoiceRequestV1,
-} from '../../../../models/times/add-time-to-invoice-v1';
+import { AddTimesToInvoiceRequestV1 } from '../../../../models/times/add-time-to-invoice-v1';
 import { ToastService } from '../../../../services/toast.service';
 import { InvoiceTimeSearchFilterComponent } from '../invoice-time-search-filter/invoice-time-search-filter.component';
 
@@ -228,23 +225,8 @@ export class InvoiceAddTimeComponent implements OnDestroy {
     if (invoiceId) {
       const request: AddTimesToInvoiceRequestV1 = {
         invoiceId: invoiceId,
-        timeEntries: new Array<AddTimeToInvoiceRequestV1>(),
+        ids: Array.from(this.selectedTimes.keys()),
       };
-      this.selectedTimes.forEach((hrs, t) => {
-        request.timeEntries.push({
-          id: t,
-          hoursInvoiced: hrs,
-        });
-      });
-
-      for (const [timeId, hrs] of this.selectedTimes.entries()) {
-        await firstValueFrom(
-          this.hqService.upsertTimeHoursInvoicedV1({
-            id: timeId,
-            hoursInvoiced: hrs,
-          }),
-        );
-      }
 
       try {
         await firstValueFrom(this.hqService.addTimesToInvoiceV1(request));

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading.Tasks;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using DocumentFormat.OpenXml.Spreadsheet;
 
@@ -266,17 +265,16 @@ public class QuoteServiceV1
 
     public async Task<Result<ImportQuotesV1.Response>> ImportQuotesV1(ImportQuotesV1.Request request, CancellationToken ct = default)
     {
-        var conf = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var options = new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim,
-            MissingFieldFound = null,
-            HeaderValidated = null
+            FormatProvider = CultureInfo.InvariantCulture,
+            HasHeader = true,
+            TrimWhitespace = true,
         };
 
         await using var transaction = await _context.Database.BeginTransactionAsync(ct);
         using var reader = new StreamReader(request.File);
-        using var csv = new CsvReader(reader, conf);
+        using var csv = CsvReader.Create(reader, options, leaveOpen: false);
 
         var allQuotes = await _context.Quotes.ToListAsync(ct);
         var clientsByName = await _context.Clients.ToDictionaryAsync(t => t.Name.ToLower(), t => t.Id);

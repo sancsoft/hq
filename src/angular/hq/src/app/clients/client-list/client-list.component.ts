@@ -43,7 +43,9 @@ export class ClientListComponent {
   constructor(
     public hqService: HQService,
     public listService: ClientListService,
-  ) {}
+  ) {
+    this.listService.refresh();
+  }
 
   goToPage(page: number) {
     this.listService.page.setValue(page);

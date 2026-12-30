@@ -4,8 +4,6 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 
-using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 

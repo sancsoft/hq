@@ -49,7 +49,7 @@ namespace HQ.CLI.Commands.TimeEntries
             _hqService = hqService;
         }
 
-        protected override async Task<int> ExecuteAsync(CommandContext context, EditTimeEntrySettings settings, CancellationToken cancellationToken = default)
+        public override async Task<int> ExecuteAsync(CommandContext context, EditTimeEntrySettings settings, CancellationToken cancellationToken = default)
         {
 
             var timeEntryRequest = new UpsertTimeV1.Request()

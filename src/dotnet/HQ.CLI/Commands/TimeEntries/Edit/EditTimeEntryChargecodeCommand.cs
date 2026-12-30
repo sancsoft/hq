@@ -34,7 +34,7 @@ namespace HQ.CLI.Commands.TimeEntries
             _hqService = hqService;
         }
 
-        protected override async Task<int> ExecuteAsync(CommandContext context, EditTimeEntryChargecodeSettings settings, CancellationToken cancellationToken = default)
+        public override async Task<int> ExecuteAsync(CommandContext context, EditTimeEntryChargecodeSettings settings, CancellationToken cancellationToken = default)
         {
             var timeEntryRequest = new UpsertTimeChargeCodeV1.Request()
             {

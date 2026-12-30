@@ -1,8 +1,6 @@
 ﻿using System.Formats.Asn1;
 using System.Globalization;
 
-using CsvHelper;
-using CsvHelper.Configuration;
 
 using DocumentFormat.OpenXml.Bibliography;
 
@@ -552,37 +550,53 @@ public class ProjectStatusReportServiceV1
 
     public async Task<Result<ApproveProjectStatusReportTimeRequestV1.Response>> ApproveProjectStatusReportTimeRequestV1(ApproveProjectStatusReportTimeRequestV1.Request request, CancellationToken ct = default)
     {
-        await using var transaction = await _context.Database.BeginTransactionAsync(ct);
-
-        var approvedCount = 0;
-
-        var times = await _context.ProjectStatusReports
-            .Where(t => t.Id == request.ProjectStatusReportId)
-            .SelectMany(t => t.Project.ChargeCode!.Times.Where(x => x.Date >= t.StartDate && x.Date <= t.EndDate && request.TimeIds.Contains(x.Id)))
-            .ToListAsync(ct);
-
-        foreach (var time in times)
+        if (request.TimeIds == null || request.TimeIds.Count == 0)
         {
-            if (time.Status != TimeStatus.Unsubmitted && time.Status != TimeStatus.Resubmitted && time.Status != TimeStatus.Submitted)
+            return new ApproveProjectStatusReportTimeRequestV1.Response()
             {
-                continue;
-            }
-
-            time.Status = TimeStatus.Accepted;
-            time.AcceptedAt = DateTime.UtcNow;
-            time.AcceptedById = request.AcceptedById;
-
-            // If the approved hours haven't been modified and we are approving, use the time hours
-            if (!time.HoursApproved.HasValue)
-            {
-                time.HoursApproved = time.Hours;
-            }
-
-            approvedCount++;
+                Approved = 0
+            };
         }
 
-        await _context.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
+        var timeIds = request.TimeIds.Distinct().ToList();
+
+        // Resolve the PSR's date range and charge code once, then update Times
+        // directly instead of joining through Project -> ChargeCode.
+        var psr = await _context.ProjectStatusReports
+            .AsNoTracking()
+            .Where(t => t.Id == request.ProjectStatusReportId)
+            .Select(t => new
+            {
+                t.StartDate,
+                t.EndDate,
+                ChargeCodeId = t.Project.ChargeCode == null ? (Guid?)null : t.Project.ChargeCode.Id
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (psr == null || !psr.ChargeCodeId.HasValue)
+        {
+            return new ApproveProjectStatusReportTimeRequestV1.Response()
+            {
+                Approved = 0
+            };
+        }
+
+        var acceptedAt = DateTime.UtcNow;
+
+        // Single set-based update: only entries in the PSR period, on the
+        // PSR's charge code, and in an acceptable status are touched.
+        var approvedCount = await _context.Times
+            .Where(x => x.ChargeCodeId == psr.ChargeCodeId.Value
+                && x.Date >= psr.StartDate && x.Date <= psr.EndDate
+                && timeIds.Contains(x.Id)
+                && (x.Status == TimeStatus.Unsubmitted || x.Status == TimeStatus.Resubmitted || x.Status == TimeStatus.Submitted))
+            .ExecuteUpdateAsync(t => t
+                .SetProperty(x => x.Status, TimeStatus.Accepted)
+                .SetProperty(x => x.AcceptedAt, acceptedAt)
+                .SetProperty(x => x.AcceptedById, request.AcceptedById)
+                // If the approved hours haven't been modified, use the time hours
+                .SetProperty(x => x.HoursApproved, x => x.HoursApproved ?? x.Hours)
+            , ct);
 
         return new ApproveProjectStatusReportTimeRequestV1.Response()
         {

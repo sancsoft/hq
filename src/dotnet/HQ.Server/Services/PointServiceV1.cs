@@ -1,8 +1,6 @@
 using System.Formats.Asn1;
 using System.Globalization;
 
-using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -15,6 +13,7 @@ using HQ.Server.Data;
 using HQ.Server.Data.Models;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace HQ.Server.Services;
 
@@ -22,11 +21,13 @@ public class PointServiceV1
 {
     private readonly HQDbContext _context;
     private readonly IBackgroundJobClient _backgroundJobClient;
+    private readonly IOptionsMonitor<HQServerOptions> _options;
 
-    public PointServiceV1(HQDbContext context, IBackgroundJobClient backgroundJobClient)
+    public PointServiceV1(HQDbContext context, IBackgroundJobClient backgroundJobClient, IOptionsMonitor<HQServerOptions> options)
     {
         _context = context;
         _backgroundJobClient = backgroundJobClient;
+        _options = options;
     }
     public async Task<Result<GetPointsV1.Response>> GetPointsV1(GetPointsV1.Request request, CancellationToken ct = default)
     {
@@ -464,6 +465,11 @@ public class PointServiceV1
 
     public async Task BackgroundSendPointSubmissionReminderEmail(Period period, CancellationToken ct)
     {
+        if (_options.CurrentValue.DisableRecurringEmailJobs)
+        {
+            return;
+        }
+
         var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
         var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
         var points = _context.Points.Where(t => t.Date >= startDate && t.Date <= endDate);

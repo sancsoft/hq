@@ -59,6 +59,7 @@ export class PSRListComponent implements OnInit {
   ) {
     this.sortOption$ = new BehaviorSubject<SortColumn>(SortColumn.ChargeCode);
     this.sortDirection$ = new BehaviorSubject<SortDirection>(SortDirection.Asc);
+    this.listService.refresh();
   }
 
   goToPage(page: number) {

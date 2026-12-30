@@ -3,7 +3,6 @@ using System.Data;
 using System.Globalization;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -19,6 +18,7 @@ using HQ.Server.Data.Models;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 
 namespace HQ.Server.Services
@@ -28,12 +28,14 @@ namespace HQ.Server.Services
         private readonly HQDbContext _context;
         private readonly ILogger<TimeEntryServiceV1> _logger;
         private readonly IBackgroundJobClient _backgroundJobClient;
+        private readonly IOptionsMonitor<HQServerOptions> _options;
 
-        public TimeEntryServiceV1(HQDbContext context, ILogger<TimeEntryServiceV1> logger, IBackgroundJobClient backgroundJobClient)
+        public TimeEntryServiceV1(HQDbContext context, ILogger<TimeEntryServiceV1> logger, IBackgroundJobClient backgroundJobClient, IOptionsMonitor<HQServerOptions> options)
         {
             this._context = context;
             _logger = logger;
             _backgroundJobClient = backgroundJobClient;
+            _options = options;
         }
 
         public async Task<Result<UpsertTimeV1.Response>> UpsertTimeV1(UpsertTimeV1.Request request, CancellationToken ct = default)
@@ -546,12 +548,15 @@ namespace HQ.Server.Services
             {
                 return Result.Fail($"The Invoice: {request.InvoiceId} not found");
             }
-            if (request.TimeEntries == null || request.TimeEntries.Count() == 0)
+            var timeEntriesId = (request.Ids ?? [])
+                .Where(t => t != Guid.Empty)
+                .Distinct()
+                .ToList();
+            if (timeEntriesId.Count == 0)
             {
                 return Result.Fail("No time entries were selected.");
             }
 
-            var timeEntriesId = request.TimeEntries.Select(t => t.Id).ToList();
             var timeEntriesFromDb = await _context.Times
                 .Where(t => timeEntriesId.Contains(t.Id))
                 .ToListAsync(ct);
@@ -560,13 +565,14 @@ namespace HQ.Server.Services
             {
                 var dbEntryIds = timeEntriesFromDb.Select(t => t.Id).ToList();
                 var missedEntries = (from id in timeEntriesId.Except(dbEntryIds) select id).ToList();
-                return Result.Fail($"{missedEntries.Count}/{request.TimeEntries.Count} time entries could not be found.");
+                return Result.Fail($"{missedEntries.Count}/{timeEntriesId.Count} time entries could not be found.");
             }
 
             foreach (var t in timeEntriesFromDb)
             {
                 if (t.InvoiceId == null)
                     t.InvoiceId = invoice.Id;
+                t.HoursInvoiced ??= t.HoursApproved ?? t.Hours;
             }
             await _context.SaveChangesAsync(ct);
             return Result.Ok();
@@ -606,8 +612,7 @@ namespace HQ.Server.Services
             await _context.Times
                 .Where(t => timeEntryIds.Contains(t.Id))
                 .ExecuteUpdateAsync(t => t
-                    .SetProperty(x => x.InvoiceId, (Guid?)null)
-                    .SetProperty(x => x.HoursInvoiced, (decimal?)null), ct);
+                    .SetProperty(x => x.InvoiceId, (Guid?)null), ct);
 
             return Result.Ok();
         }
@@ -1108,9 +1113,10 @@ namespace HQ.Server.Services
         {
             var stream = new MemoryStream();
             var streamWriter = new StreamWriter(stream);
-            var csvWriter = new CsvWriter(streamWriter, new CsvConfiguration(CultureInfo.InvariantCulture));
-
-            csvWriter.Context.RegisterClassMap<ExportTimeClassMap>();
+            var csvWriter = CsvWriter.Create(streamWriter, new CsvWriterOptions
+            {
+                FormatProvider = CultureInfo.InvariantCulture,
+            }, leaveOpen: true);
 
             var mappedRequest = MapToGetTimesV1Request(request);
             var records = await this.GetTimesV1(mappedRequest);
@@ -1119,7 +1125,28 @@ namespace HQ.Server.Services
                 return Result.Fail(records.Errors);
             }
 
-            csvWriter.WriteRecords(records.Value.Records);
+            var exportRecords = records.Value.Records.Select(record => new ExportTimeCsvRecord
+            {
+                Date = record.Date,
+                StaffName = record.StaffName,
+                ClientName = record.ClientName,
+                ProjectName = record.ProjectName,
+                ChargeCode = record.ChargeCode,
+                Billable = record.Billable,
+                ActivityName = record.ActivityName,
+                Task = record.Task,
+                Hours = record.Hours,
+                BillableHours = record.BillableHours,
+                InvoicedHours = record.HoursInvoiced,
+                InvoiceNumber = record.InvoiceNumber,
+                HoursApprovedBy = record.HoursApprovedBy,
+                Description = record.Description,
+                Status = record.Status,
+            });
+
+            csvWriter.WriteRecords(exportRecords);
+
+            await csvWriter.FlushAsync(ct);
             await streamWriter.FlushAsync(ct);
 
             stream.Seek(0, SeekOrigin.Begin);
@@ -1132,29 +1159,13 @@ namespace HQ.Server.Services
             };
         }
 
-        private class ExportTimeClassMap : ClassMap<GetTimesV1.Record>
-        {
-            public ExportTimeClassMap()
-            {
-                Map(t => t.Date).Name("Date");
-                Map(t => t.StaffName).Name("Staff");
-                Map(t => t.ClientName).Name("Client");
-                Map(t => t.ProjectName).Name("Project");
-                Map(t => t.ChargeCode).Name("ChargeCode");
-                Map(t => t.Billable).Name("Billable").Convert(t => t.Value.Billable ? "Y" : "N");
-                Map(t => t.ActivityName).Name("Activity");
-                Map(t => t.Task).Name("Task");
-                Map(t => t.Hours).Name("Hours");
-                Map(t => t.BillableHours).Name("AcceptedHours");
-                Map(t => t.HoursInvoiced).Name("HoursInvoiced");
-                Map(t => t.HoursApprovedBy).Name("AcceptedBy");
-                Map(t => t.Description).Name("Description");
-                Map(t => t.Status).Name("Status");
-            }
-        }
-
         public async Task BackgroundSendTimeEntryReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);
@@ -1172,6 +1183,11 @@ namespace HQ.Server.Services
 
         public async Task BackgroundSendTimeSubmissionReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);
@@ -1190,6 +1206,11 @@ namespace HQ.Server.Services
 
         public async Task BackgroundSendRejectedTimeSubmissionReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);

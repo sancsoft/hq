@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Diagnostics;
+using System.Linq.Expressions;
 using System.Net;
 using System.Security.Claims;
 
@@ -533,26 +534,43 @@ var recurringJobOptions = new RecurringJobOptions()
     MisfireHandling = MisfireHandlingMode.Ignorable
 };
 
+// Recurring email jobs (staff reminders, weekly staff-hours report) are
+// registered only when not disabled; any previously persisted definitions
+// are removed so they stop firing after a restart with the option enabled.
+if (serverOptions.DisableRecurringEmailJobs)
+{
+    scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogWarning("Recurring email jobs are disabled by configuration (Server:DisableRecurringEmailJobs).");
+}
+
+void RegisterRecurringEmailJob<T>(string id, Expression<Func<T, Task>> methodCall, string cronExpression)
+{
+    if (serverOptions.DisableRecurringEmailJobs)
+    {
+        recurringJobManager.RemoveIfExists(id);
+    }
+    else
+    {
+        recurringJobManager.AddOrUpdate<T>(id, methodCall, cronExpression, recurringJobOptions);
+    }
+}
+
 // Every morning
-recurringJobManager.AddOrUpdate<TimeEntryServiceV1>(
+RegisterRecurringEmailJob<TimeEntryServiceV1>(
     nameof(TimeEntryServiceV1.BackgroundSendRejectedTimeSubmissionReminderEmail),
     (t) => t.BackgroundSendRejectedTimeSubmissionReminderEmail(Period.LastWeek, CancellationToken.None),
-    Cron.Daily(8),
-    recurringJobOptions);
+    Cron.Daily(8));
 
 
-recurringJobManager.AddOrUpdate<PlanServiceV1>(
+RegisterRecurringEmailJob<PlanServiceV1>(
     nameof(PlanServiceV1.BackgroundSendPlanSubmissionReminderEmail),
     (t) => t.BackgroundSendPlanSubmissionReminderEmail(Period.Today, CancellationToken.None),
-    Cron.Daily(10),
-    recurringJobOptions);
+    Cron.Daily(10));
 
 // Monday morning
-recurringJobManager.AddOrUpdate<TimeEntryServiceV1>(
+RegisterRecurringEmailJob<TimeEntryServiceV1>(
     nameof(TimeEntryServiceV1.BackgroundSendTimeSubmissionReminderEmail),
     (t) => t.BackgroundSendTimeSubmissionReminderEmail(Period.LastWeek, CancellationToken.None),
-    Cron.Weekly(DayOfWeek.Monday, 8),
-    recurringJobOptions);
+    Cron.Weekly(DayOfWeek.Monday, 8));
 
 // Monday afternoon
 recurringJobManager.AddOrUpdate<TimeEntryServiceV1>(
@@ -579,17 +597,15 @@ recurringJobManager.AddOrUpdate<ProjectStatusReportServiceV1>(
     Cron.Weekly(DayOfWeek.Monday, 12),
     recurringJobOptions);
 
-recurringJobManager.AddOrUpdate<PointServiceV1>(
+RegisterRecurringEmailJob<PointServiceV1>(
     nameof(PointServiceV1.BackgroundSendPointSubmissionReminderEmail),
     (t) => t.BackgroundSendPointSubmissionReminderEmail(Period.Week, CancellationToken.None),
-    Cron.Weekly(DayOfWeek.Monday, 12),
-    recurringJobOptions);
+    Cron.Weekly(DayOfWeek.Monday, 12));
 
-recurringJobManager.AddOrUpdate<EmailMessageService>(
+RegisterRecurringEmailJob<EmailMessageService>(
     nameof(EmailMessageService.SendEmployeeHoursEmail),
     (t) => t.SendEmployeeHoursEmail(CancellationToken.None),
-    "15 12 * * 1",
-    recurringJobOptions);
+    "15 12 * * 1");
 
 // Friday morning
 recurringJobManager.AddOrUpdate<HolidayServiceV1>(
@@ -610,10 +626,9 @@ recurringJobManager.AddOrUpdate<PointServiceV1>(
     Cron.Weekly(DayOfWeek.Friday, 8),
     recurringJobOptions);
 
-recurringJobManager.AddOrUpdate<TimeEntryServiceV1>(
+RegisterRecurringEmailJob<TimeEntryServiceV1>(
     nameof(TimeEntryServiceV1.BackgroundSendTimeEntryReminderEmail),
     (t) => t.BackgroundSendTimeEntryReminderEmail(Period.Week, CancellationToken.None),
-    Cron.Weekly(DayOfWeek.Friday, 8),
-    recurringJobOptions);
+    Cron.Weekly(DayOfWeek.Friday, 8));
 
 await app.RunAsync();

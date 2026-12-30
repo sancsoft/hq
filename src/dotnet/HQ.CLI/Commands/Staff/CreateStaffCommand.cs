@@ -29,7 +29,7 @@ namespace HQ.CLI.Commands.Staff
             _hqService = hqService;
         }
 
-        protected override async Task<int> ExecuteAsync(CommandContext context, CreateStaffSettings settings, CancellationToken cancellationToken = default)
+        public override async Task<int> ExecuteAsync(CommandContext context, CreateStaffSettings settings, CancellationToken cancellationToken = default)
         {
             var model = new UpsertStaffV1.Request();
 
