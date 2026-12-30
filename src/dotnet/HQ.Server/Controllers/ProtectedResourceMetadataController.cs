@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace HQ.Server.Controllers;
 
+[ApiController]
 [Route("/.well-known/oauth-protected-resource")]
 public class ProtectedResourceMetadataController : ControllerBase
 {
