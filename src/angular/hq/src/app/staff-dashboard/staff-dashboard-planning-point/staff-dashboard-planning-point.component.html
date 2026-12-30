@@ -15,7 +15,8 @@
       "
       [ngClass]="{
         'bg-steel-blue-500': point?.over,
-        'bg-green-600': !point?.over && $safeNavigationMigration(point?.completed),
+        'bg-green-600':
+          !point?.over && $safeNavigationMigration(point?.completed),
         'bg-gray-600': !point?.over && !point?.completed,
       }"
     ></td>
