@@ -7,7 +7,11 @@ public class SummarizeTimeEntriesV1
         public DateOnly? StartDate { get; set; }
         public DateOnly? EndDate { get; set; }
         public Enumerations.Period? Period { get; set; }
-        public GroupBy GroupBy { get; set; } = GroupBy.Project;
+        /// <summary>
+        /// Dimensions to group by, in order (first dimension is primary).
+        /// At least one, no duplicates.
+        /// </summary>
+        public List<GroupBy> GroupBy { get; set; } = new() { SummarizeTimeEntriesV1.GroupBy.Project };
         public Guid? ProjectId { get; set; }
         public Guid? ClientId { get; set; }
         public Guid? StaffId { get; set; }
@@ -31,7 +35,7 @@ public class SummarizeTimeEntriesV1
     {
         public DateOnly StartDate { get; set; }
         public DateOnly EndDate { get; set; }
-        public GroupBy GroupBy { get; set; }
+        public List<GroupBy> GroupBy { get; set; } = new();
         public decimal TotalHours { get; set; }
         public decimal BillableHours { get; set; }
         public decimal AcceptedHours { get; set; }
@@ -40,11 +44,20 @@ public class SummarizeTimeEntriesV1
 
     public class Group
     {
-        public Guid? Id { get; set; }
-        public string Name { get; set; } = null!;
+        /// <summary>
+        /// One entry per requested dimension, in the order requested.
+        /// </summary>
+        public List<GroupKey> Keys { get; set; } = new();
         public decimal Hours { get; set; }
         public decimal BillableHours { get; set; }
         public decimal AcceptedHours { get; set; }
         public int EntryCount { get; set; }
+    }
+
+    public class GroupKey
+    {
+        public GroupBy Dimension { get; set; }
+        public Guid? Id { get; set; }
+        public string Name { get; set; } = null!;
     }
 }

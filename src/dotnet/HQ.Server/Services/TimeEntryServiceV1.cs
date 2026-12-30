@@ -862,6 +862,16 @@ namespace HQ.Server.Services
 
         public async Task<Result<SummarizeTimeEntriesV1.Response>> SummarizeTimeEntriesV1(SummarizeTimeEntriesV1.Request request, CancellationToken ct = default)
         {
+            if (request.GroupBy == null || request.GroupBy.Count == 0)
+            {
+                return Result.Fail("At least one groupBy dimension is required.");
+            }
+
+            if (request.GroupBy.Distinct().Count() != request.GroupBy.Count)
+            {
+                return Result.Fail("groupBy dimensions must not repeat.");
+            }
+
             var today = DateOnly.FromDateTime(DateTime.Today);
 
             if (request.StartDate.HasValue && request.EndDate.HasValue)
@@ -948,13 +958,26 @@ namespace HQ.Server.Services
                     t.Task))
                 .ToListAsync(ct);
 
-            static HQ.Abstractions.Times.SummarizeTimeEntriesV1.Group ToGroup(Guid? id, string name, IEnumerable<TimeSummaryRow> entries)
+            static SummarizeTimeEntriesV1.GroupKey KeyFor(TimeSummaryRow row, HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy dimension) => dimension switch
+            {
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Client => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = row.ClientId, Name = row.ClientName ?? "Unassigned" },
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Staff => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = row.StaffId, Name = row.StaffName },
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.ChargeCode => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = null, Name = row.ChargeCode },
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Day => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = null, Name = row.Date.ToString("yyyy-MM-dd") },
+                // Activities are defined per project, so group by activity id
+                // rather than name: the same name on different projects is
+                // a different activity.
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Activity => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = row.ActivityId, Name = row.ActivityName ?? "Unassigned" },
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Task => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = null, Name = string.IsNullOrWhiteSpace(row.Task) ? "Unassigned" : row.Task },
+                _ => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = row.ProjectId, Name = row.ProjectName ?? "Unassigned" }
+            };
+
+            static SummarizeTimeEntriesV1.Group ToGroup(List<SummarizeTimeEntriesV1.GroupKey> keys, IEnumerable<TimeSummaryRow> entries)
             {
                 var materialized = entries.ToList();
                 return new SummarizeTimeEntriesV1.Group()
                 {
-                    Id = id,
-                    Name = name,
+                    Keys = keys,
                     Hours = materialized.Sum(t => t.Hours),
                     BillableHours = materialized.Where(t => t.Billable).Sum(t => t.Hours),
                     AcceptedHours = materialized
@@ -964,33 +987,15 @@ namespace HQ.Server.Services
                 };
             }
 
-            var groups = request.GroupBy switch
-            {
-                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Client => rows
-                    .GroupBy(t => new { t.ClientId, Name = t.ClientName ?? "Unassigned" })
-                    .Select(g => ToGroup(g.Key.ClientId, g.Key.Name, g)),
-                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Staff => rows
-                    .GroupBy(t => new { t.StaffId, t.StaffName })
-                    .Select(g => ToGroup(g.Key.StaffId, g.Key.StaffName, g)),
-                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.ChargeCode => rows
-                    .GroupBy(t => t.ChargeCode)
-                    .Select(g => ToGroup(null, g.Key, g)),
-                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Day => rows
-                    .GroupBy(t => t.Date)
-                    .Select(g => ToGroup(null, g.Key.ToString("yyyy-MM-dd"), g)),
-                // Activities are defined per project, so group by activity id
-                // rather than name: the same name on different projects is
-                // a different activity.
-                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Activity => rows
-                    .GroupBy(t => new { t.ActivityId, Name = t.ActivityName ?? "Unassigned" })
-                    .Select(g => ToGroup(g.Key.ActivityId, g.Key.Name, g)),
-                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Task => rows
-                    .GroupBy(t => string.IsNullOrWhiteSpace(t.Task) ? "Unassigned" : t.Task)
-                    .Select(g => ToGroup(null, g.Key, g)),
-                _ => rows
-                    .GroupBy(t => new { t.ProjectId, Name = t.ProjectName ?? "Unassigned" })
-                    .Select(g => ToGroup(g.Key.ProjectId, g.Key.Name, g))
-            };
+            var groups = rows
+                .GroupBy(row => string.Join("|", request.GroupBy.Select(d =>
+                {
+                    var key = KeyFor(row, d);
+                    return $"{d}:{key.Id?.ToString() ?? key.Name}";
+                })))
+                .Select(g => ToGroup(request.GroupBy.Select(d => KeyFor(g.First(), d)).ToList(), g))
+                .OrderByDescending(g => g.Hours)
+                .ToList();
 
             return new SummarizeTimeEntriesV1.Response()
             {
@@ -1000,7 +1005,7 @@ namespace HQ.Server.Services
                 TotalHours = rows.Sum(t => t.Hours),
                 BillableHours = rows.Where(t => t.Billable).Sum(t => t.Hours),
                 AcceptedHours = rows.Where(t => t.Status == TimeStatus.Accepted).Sum(t => t.HoursApproved ?? 0),
-                Groups = groups.OrderByDescending(g => g.Hours).ToList()
+                Groups = groups
             };
         }
 

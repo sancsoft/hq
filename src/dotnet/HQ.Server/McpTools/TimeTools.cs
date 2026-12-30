@@ -22,11 +22,11 @@ public class TimeTools
         _timeEntryService = timeEntryService;
     }
 
-    [McpServerTool(Name = "summarize_time_entries", ReadOnly = true, UseStructuredContent = true), Description("Aggregate time entries by project, client, staff, charge code, day, activity, or task. Use this for 'how much time / what was most of the time spent on' questions. Resolve names with search_projects, search_clients, or search_staff first. Provide either startDate+endDate or a period (Week, LastWeek, Month, LastMonth, Quarter, Year, Today); defaults to the current week. Activities are defined per project, so use a projectId filter to disambiguate same-named activities. Entries without an activity or task are grouped as 'Unassigned'. Optional invoiced/billable filters restrict to invoiced or billable entries only.")]
+    [McpServerTool(Name = "summarize_time_entries", ReadOnly = true, UseStructuredContent = true), Description("Aggregate time entries grouped by one or more dimensions (Project, Client, Staff, ChargeCode, Day, Activity, Task), in the order given — e.g. [\"Client\", \"Project\"] for hours per project within each client, or [\"Staff\", \"Project\"]. Use this for 'how much time / what was most of the time spent on' questions. Resolve names with search_projects, search_clients, or search_staff first. Provide either startDate+endDate or a period (Week, LastWeek, Month, LastMonth, Quarter, Year, Today); defaults to the current week. Activities are defined per project, so use a projectId filter to disambiguate same-named activities. Entries without an activity or task are grouped as 'Unassigned'. Optional invoiced/billable filters restrict to invoiced or billable entries only.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
     public async Task<SummarizeTimeEntriesV1.Response> SummarizeTimeEntries(
         ClaimsPrincipal? user,
-        [Description("Group results by: Project, Client, Staff, ChargeCode, Day, Activity, or Task. Defaults to Project.")] string groupBy = "Project",
+        [Description("Dimensions to group by, in order (first dimension is primary). Each must be one of: Project, Client, Staff, ChargeCode, Day, Activity, Task. No duplicates. Defaults to [\"Project\"].")] string[]? groupBy = null,
         [Description("Start date in yyyy-MM-dd format.")] DateOnly? startDate = null,
         [Description("End date in yyyy-MM-dd format.")] DateOnly? endDate = null,
         [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used when startDate/endDate are not both given.")] string? period = null,
@@ -38,9 +38,20 @@ public class TimeTools
         [Description("Optional: true for billable entries only, false for non-billable only.")] bool? billable = null,
         CancellationToken ct = default)
     {
-        if (!Enum.TryParse<SummarizeTimeEntriesV1.GroupBy>(groupBy, ignoreCase: true, out var parsedGroupBy))
+        var parsedGroupBy = new List<SummarizeTimeEntriesV1.GroupBy>();
+        foreach (var value in groupBy ?? ["Project"])
         {
-            throw new McpException($"Parameter 'groupBy' must be one of: Project, Client, Staff, ChargeCode, Day, Activity, Task. Got '{groupBy}'.");
+            if (!Enum.TryParse<SummarizeTimeEntriesV1.GroupBy>(value, ignoreCase: true, out var dimension))
+            {
+                throw new McpException($"Parameter 'groupBy' entries must be one of: Project, Client, Staff, ChargeCode, Day, Activity, Task. Got '{value}'.");
+            }
+
+            if (parsedGroupBy.Contains(dimension))
+            {
+                throw new McpException($"Parameter 'groupBy' must not repeat a dimension. Got '{value}' twice.");
+            }
+
+            parsedGroupBy.Add(dimension);
         }
 
         return McpToolSupport.Unwrap(await _timeEntryService.SummarizeTimeEntriesV1(new SummarizeTimeEntriesV1.Request
