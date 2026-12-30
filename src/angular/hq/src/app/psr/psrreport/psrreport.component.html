@@ -13,7 +13,7 @@
           [formControl]="colorStatus"
           [autocomplete]="true"
           [enableSearch]="false"
-          [readonly]="!(canManageProjectStatusReport$ | async)"
+          [readonly]="(canManageProjectStatusReport$ | async) !== true"
           variant="status"
         >
           @for (colorStatus of projectColorStatuses; track colorStatus.id) {
