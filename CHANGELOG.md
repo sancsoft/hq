@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-12-30
+
+### Added
+
+- **Built-in MCP Server** — HQ API now exposes a Model Context Protocol server at `/mcp`, letting AI assistants search and summarize HQ data through a set of read-only tools
+  - Enabled by default; the new `Server:EnableMcp` config option turns it off
+  - OAuth discovery via RFC 9728 protected-resource metadata so MCP clients authenticate against the configured Keycloak
+  - Tools are hidden from callers without permission, and every tool call is audit logged
+  - Tool suite covers staff, client, and project search, charge codes, time entry listing, summarization, and CSV export, invoices and client invoice summaries, PSRs, planning points and plans, project rosters, holidays, and the current user
+- **Project Color Status** — New Gray, Green, Yellow, and Red health status on projects and PSRs
+  - Set from a status dropdown on the PSR report page by managers, partners, and admins; the color shows on the PSR list, the PSR details header, and the project details PSR list
+  - PSR list gains a "Show active only" filter (on by default) that hides reports for inactive projects and gray (default) status
+- **PSR Point Summary** — Per-staff allocated and utilized planning points for a PSR week, shown in a new panel on the PSR report page and as Allocated Pts and Utilized Pts columns on the PSR list
+
+### Changed
+
+- PSR report page reorganized into a split layout, adding a markdown preview toggle for the report editor
+- Planning points are flagged as over when actual hours exceed the points allocated for the day, shown in blue on the staff dashboard
+- Deterministic secondary sorting — project, PSR, and time lists break sort ties by Id for stable ordering
+- Keycloak realm redirect URIs widened to accept OAuth callbacks on any localhost port
+
 ## [0.6.10] - 2026-12-29
 
 ### Changed
@@ -955,7 +976,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release.
 
-[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.10...HEAD
+[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.11...HEAD
+[0.6.11]: https://github.com/sancsoft/hq/compare/v0.6.10...v0.6.11
 [0.6.10]: https://github.com/sancsoft/hq/compare/v0.6.9...v0.6.10
 [0.6.9]: https://github.com/sancsoft/hq/compare/v0.6.8...v0.6.9
 [0.6.8]: https://github.com/sancsoft/hq/compare/v0.6.7...v0.6.8
