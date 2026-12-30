@@ -28,6 +28,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 
+using ModelContextProtocol;
+
 using Npgsql;
 
 using OpenTelemetry.Logs;
@@ -170,6 +172,26 @@ builder.Services.AddAuthentication(options =>
 
     options.Authority = builder.Configuration["AUTH_ISSUER"] ?? throw new ArgumentNullException("Undefined AUTH_ISSUER");
     options.Audience = builder.Configuration["AUTH_AUDIENCE"] ?? throw new ArgumentNullException("Undefined AUTH_AUDIENCE");
+
+    // Advertise the RFC 9728 protected-resource metadata on every 401 so
+    // OAuth clients (e.g. MCP clients) discover Keycloak as the
+    // authorization server instead of treating this server as one.
+    // Only advertise when MCP is enabled, so the metadata endpoint
+    // always exists alongside the challenge header.
+    if (serverOptions.EnableMcp)
+    {
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = context =>
+            {
+                context.HandleResponse();
+                var prmUrl = $"{context.Request.Scheme}://{context.Request.Host}/.well-known/oauth-protected-resource";
+                context.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{prmUrl}\"";
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+        };
+    }
 })
 .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
 {
@@ -228,6 +250,30 @@ builder.Services.AddAuthorization(options =>
 });
 
 builder.Services.AddOpenIdConnectAccessTokenManagement();
+
+if (serverOptions.EnableMcp)
+{
+    builder.Services.AddMcpServer()
+        .WithHttpTransport()
+        // Enables [Authorize] on individual tools: unauthorized tools are
+        // hidden from tools/list and calls return a forbidden error.
+        .AddAuthorizationFilters()
+        .WithRequestFilters(requestFilters =>
+        {
+            requestFilters.AddCallToolFilter(next => async (context, cancellationToken) =>
+            {
+                var logger = context.Services?.GetService<ILogger<Program>>();
+                logger?.LogInformation(
+                    "MCP tool {Tool} called by user {User} (staff id {StaffId})",
+                    context.Params.Name,
+                    context.User?.FindFirstValue("preferred_username") ?? context.User?.Identity?.Name ?? "anonymous",
+                    context.User?.GetStaffId());
+                return await next(context, cancellationToken);
+            });
+        })
+        .WithToolsFromAssembly();
+}
+
 builder.Services.AddHttpClient<UserServiceV1>(client =>
     {
         client.BaseAddress = new Uri(builder.Configuration["AUTH_ADMIN_URL"] ?? throw new ArgumentNullException("Undefined AUTH_ADMIN_URL"));
@@ -309,7 +355,22 @@ app.MapHangfireDashboard("/hangfire", new()
 
 app.MapGet("/", () => $"HQ {VersionNumber.GetVersionNumber()}").ExcludeFromDescription();
 app.MapGet("/unauthorized", () => "Unauthorized").ExcludeFromDescription();
+
 app.MapControllers();
+
+if (serverOptions.EnableMcp)
+{
+    // RFC 9728 protected-resource metadata for OAuth/MCP clients. Served as
+    // minimal endpoints (not MVC controllers) so API versioning and the
+    // model-state filter don't reject the well-known path. The catch-all form
+    // covers path-suffixed discovery, e.g.
+    // /.well-known/oauth-protected-resource/mcp.
+    app.MapGet("/.well-known/oauth-protected-resource", (HttpContext context, IConfiguration configuration) =>
+        ProtectedResourceMetadata(context, configuration, resourcePath: null));
+    app.MapGet("/.well-known/oauth-protected-resource/{**path}", (HttpContext context, IConfiguration configuration, string? path) =>
+        ProtectedResourceMetadata(context, configuration, resourcePath: path));
+    app.MapMcp("/mcp").RequireAuthorization();
+}
 
 var serviceScopeFactory = app.Services.GetRequiredService<IServiceScopeFactory>();
 await using var scope = serviceScopeFactory.CreateAsyncScope();
@@ -632,3 +693,29 @@ RegisterRecurringEmailJob<TimeEntryServiceV1>(
     Cron.Weekly(DayOfWeek.Friday, 8));
 
 await app.RunAsync();
+
+IResult ProtectedResourceMetadata(HttpContext context, IConfiguration configuration, string? resourcePath)
+{
+    var issuer = configuration["AUTH_ISSUER"];
+    if (string.IsNullOrEmpty(issuer))
+    {
+        return Results.StatusCode(StatusCodes.Status500InternalServerError);
+    }
+
+    var issuerBase = issuer.TrimEnd('/');
+    var origin = $"{context.Request.Scheme}://{context.Request.Host}";
+    var resource = string.IsNullOrWhiteSpace(resourcePath)
+        ? origin
+        : $"{origin}/{resourcePath.Trim('/')}";
+
+    return Results.Json(new
+    {
+        resource,
+        authorization_servers = new[] { issuerBase },
+        scopes_supported = new[] { "openid", "profile", "email", "offline_access" },
+        resource_name = "HQ MCP Server",
+        resource_documentation = "HQ MCP Server - Model Context Protocol API",
+        jwks_uri = $"{issuerBase}/protocol/openid-connect/certs",
+        bearer_methods_supported = new[] { "header" }
+    });
+}

@@ -428,7 +428,8 @@ public class ProjectStatusReportServiceV1
         sorted = sorted
             .ThenBy(t => t.StartDate)
             .ThenBy(t => t.ClientName.ToLower())
-            .ThenBy(t => t.ProjectName.ToLower());
+            .ThenBy(t => t.ProjectName.ToLower())
+            .ThenBy(t => t.Id);
 
         mapped = sorted;
 

@@ -95,7 +95,7 @@ public class ClientServiceV1
 
         var total = await records.CountAsync(ct);
 
-        records = request.SortDirection == SortDirection.Asc
+        IOrderedQueryable<Client> sortedRecords = request.SortDirection == SortDirection.Asc
             ? request.SortBy switch
             {
                 Abstractions.Clients.GetClientsV1.SortColumn.CreatedAt => records.OrderBy(t => t.CreatedAt),
@@ -103,7 +103,7 @@ public class ClientServiceV1
                 Abstractions.Clients.GetClientsV1.SortColumn.HourlyRate => records.OrderBy(t => t.HourlyRate),
                 Abstractions.Clients.GetClientsV1.SortColumn.BillingEmail => records.OrderBy(t => t.BillingEmail!.ToLower()),
                 Abstractions.Clients.GetClientsV1.SortColumn.OfficialName => records.OrderBy(t => t.OfficialName!.ToLower()),
-                _ => records,
+                _ => records.OrderBy(t => t.Id),
             }
             : request.SortBy switch
             {
@@ -112,8 +112,10 @@ public class ClientServiceV1
                 Abstractions.Clients.GetClientsV1.SortColumn.HourlyRate => records.OrderByDescending(t => t.HourlyRate),
                 Abstractions.Clients.GetClientsV1.SortColumn.BillingEmail => records.OrderByDescending(t => t.BillingEmail!.ToLower()),
                 Abstractions.Clients.GetClientsV1.SortColumn.OfficialName => records.OrderByDescending(t => t.OfficialName!.ToLower()),
-                _ => records,
+                _ => records.OrderByDescending(t => t.Id),
             };
+
+        records = sortedRecords.ThenBy(t => t.Id);
 
         if (request.Skip.HasValue)
         {

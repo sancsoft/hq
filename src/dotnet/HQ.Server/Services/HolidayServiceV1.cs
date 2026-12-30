@@ -137,21 +137,23 @@ public class HolidayServiceV1
 
         var total = await records.CountAsync(ct);
 
-        records = request.SortDirection == SortDirection.Asc
+        IOrderedQueryable<Holiday> sortedRecords = request.SortDirection == SortDirection.Asc
             ? request.SortBy switch
             {
                 Abstractions.Holiday.GetHolidayV1.SortColumn.Name => records.OrderBy(t => t.Name.ToLower()),
                 Abstractions.Holiday.GetHolidayV1.SortColumn.Date => records.OrderBy(t => t.Date),
                 Abstractions.Holiday.GetHolidayV1.SortColumn.Jurisdiciton => records.OrderBy(t => t.Jurisdiciton),
-                _ => records,
+                _ => records.OrderBy(t => t.Id),
             }
             : request.SortBy switch
             {
                 Abstractions.Holiday.GetHolidayV1.SortColumn.Name => records.OrderByDescending(t => t.Name.ToLower()),
                 Abstractions.Holiday.GetHolidayV1.SortColumn.Date => records.OrderByDescending(t => t.Date),
                 Abstractions.Holiday.GetHolidayV1.SortColumn.Jurisdiciton => records.OrderByDescending(t => t.Jurisdiciton),
-                _ => records,
+                _ => records.OrderByDescending(t => t.Id),
             };
+
+        records = sortedRecords.ThenBy(t => t.Id);
 
         if (request.Skip.HasValue)
         {

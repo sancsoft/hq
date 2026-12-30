@@ -789,7 +789,8 @@ namespace HQ.Server.Services
                     .ThenBy(t => t.Record.Date)
                     .ThenBy(t => t.Record.StaffName!.ToLower())
                     .ThenBy(t => t.Record.ClientName!.ToLower())
-                    .ThenBy(t => t.Record.ProjectName!.ToLower());
+                    .ThenBy(t => t.Record.ProjectName!.ToLower())
+                    .ThenBy(t => t.Record.Id);
 
                 mapped = sorted.Select(t => t.Record);
             }
@@ -829,7 +830,8 @@ namespace HQ.Server.Services
                     .ThenBy(t => t.Date)
                     .ThenBy(t => t.StaffName!.ToLower())
                     .ThenBy(t => t.ClientName!.ToLower())
-                    .ThenBy(t => t.ProjectName!.ToLower());
+                    .ThenBy(t => t.ProjectName!.ToLower())
+                    .ThenBy(t => t.Id);
 
                 mapped = sorted;
             }
@@ -859,6 +861,180 @@ namespace HQ.Server.Services
 
             return response;
         }
+
+        public async Task<Result<SummarizeTimeEntriesV1.Response>> SummarizeTimeEntriesV1(SummarizeTimeEntriesV1.Request request, CancellationToken ct = default)
+        {
+            if (request.GroupBy == null || request.GroupBy.Count == 0)
+            {
+                return Result.Fail("At least one groupBy dimension is required.");
+            }
+
+            if (request.GroupBy.Distinct().Count() != request.GroupBy.Count)
+            {
+                return Result.Fail("groupBy dimensions must not repeat.");
+            }
+
+            if (request.GroupBy.Any(t => !Enum.IsDefined(t)))
+            {
+                return Result.Fail("groupBy contains an unknown dimension.");
+            }
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+
+            // Explicit dates take precedence over period. A single bound is
+            // honored as an open-ended range.
+            if (request.StartDate.HasValue || request.EndDate.HasValue)
+            {
+                if (request.StartDate.HasValue && request.EndDate.HasValue && request.StartDate.Value > request.EndDate.Value)
+                {
+                    return Result.Fail("Invalid date range.");
+                }
+            }
+            else if (request.Period.HasValue && request.Period.Value != Period.Custom)
+            {
+                request.StartDate = today.GetPeriodStartDate(request.Period.Value);
+                request.EndDate = today.GetPeriodEndDate(request.Period.Value);
+            }
+            else
+            {
+                request.StartDate = today.GetPeriodStartDate(Period.Week);
+                request.EndDate = today.GetPeriodEndDate(Period.Week);
+            }
+
+            var records = _context.Times
+                .AsNoTracking()
+                .Include(t => t.ChargeCode).ThenInclude(t => t.Project).ThenInclude(t => t!.Client)
+                .AsQueryable();
+
+            if (request.StartDate.HasValue)
+            {
+                records = records.Where(t => t.Date >= request.StartDate);
+            }
+
+            if (request.EndDate.HasValue)
+            {
+                records = records.Where(t => t.Date <= request.EndDate);
+            }
+
+            if (request.StaffId.HasValue)
+            {
+                records = records.Where(t => t.StaffId == request.StaffId);
+            }
+
+            if (request.ProjectId.HasValue)
+            {
+                records = records.Where(t => t.ChargeCode.ProjectId == request.ProjectId);
+            }
+
+            if (request.ClientId.HasValue)
+            {
+                records = records.Where(t => t.ChargeCode.Project!.ClientId == request.ClientId);
+            }
+
+            if (!string.IsNullOrEmpty(request.ChargeCode))
+            {
+                records = records.Where(t => t.ChargeCode.Code == request.ChargeCode);
+            }
+
+            if (request.Invoiced.HasValue)
+            {
+                records = records.Where(t => request.Invoiced.Value ? t.InvoiceId != null : t.InvoiceId == null);
+            }
+
+            if (request.Billable.HasValue)
+            {
+                records = records.Where(t => t.ChargeCode.Billable == request.Billable.Value);
+            }
+
+            // Project to a flat shape, then group in memory: EF Core cannot
+            // translate GroupBy over the nullable ChargeCode.Project chain.
+            var rows = await records
+                .Select(t => new TimeSummaryRow(
+                    t.Date,
+                    t.Hours,
+                    t.HoursApproved,
+                    t.Status,
+                    t.ChargeCode.Billable,
+                    t.ChargeCode.Project != null ? t.ChargeCode.Project.Id : (Guid?)null,
+                    t.ChargeCode.Project != null ? t.ChargeCode.Project.Name : null,
+                    t.ChargeCode.Project != null ? t.ChargeCode.Project.ClientId : (Guid?)null,
+                    t.ChargeCode.Project != null ? t.ChargeCode.Project.Client.Name : null,
+                    t.StaffId,
+                    t.Staff.Name,
+                    t.ChargeCode.Code,
+                    t.ActivityId,
+                    t.Activity != null ? t.Activity.Name : null,
+                    t.Task))
+                .ToListAsync(ct);
+
+            static SummarizeTimeEntriesV1.GroupKey KeyFor(TimeSummaryRow row, HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy dimension) => dimension switch
+            {
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Client => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = row.ClientId, Name = row.ClientName ?? "Unassigned" },
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Staff => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = row.StaffId, Name = row.StaffName },
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.ChargeCode => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = null, Name = row.ChargeCode },
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Day => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = null, Name = row.Date.ToString("yyyy-MM-dd") },
+                // Activities are defined per project, so group by activity id
+                // rather than name: the same name on different projects is
+                // a different activity.
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Activity => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = row.ActivityId, Name = row.ActivityName ?? "Unassigned" },
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Task => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = null, Name = string.IsNullOrWhiteSpace(row.Task) ? "Unassigned" : row.Task },
+                _ => new SummarizeTimeEntriesV1.GroupKey { Dimension = dimension, Id = row.ProjectId, Name = row.ProjectName ?? "Unassigned" }
+            };
+
+            static SummarizeTimeEntriesV1.Group ToGroup(List<SummarizeTimeEntriesV1.GroupKey> keys, IEnumerable<TimeSummaryRow> entries)
+            {
+                var materialized = entries.ToList();
+                return new SummarizeTimeEntriesV1.Group()
+                {
+                    Keys = keys,
+                    Hours = materialized.Sum(t => t.Hours),
+                    BillableHours = materialized.Where(t => t.Billable).Sum(t => t.Hours),
+                    AcceptedHours = materialized
+                        .Where(t => t.Status == TimeStatus.Accepted)
+                        .Sum(t => t.HoursApproved ?? 0),
+                    EntryCount = materialized.Count
+                };
+            }
+
+            var groups = rows
+                .GroupBy(row => string.Join("|", request.GroupBy.Select(d =>
+                {
+                    var key = KeyFor(row, d);
+                    return $"{d}:{key.Id?.ToString() ?? key.Name}";
+                })))
+                .Select(g => ToGroup(request.GroupBy.Select(d => KeyFor(g.First(), d)).ToList(), g))
+                .OrderByDescending(g => g.Hours)
+                .ThenBy(g => string.Join("|", g.Keys.Select(k => k.Name)))
+                .ToList();
+
+            return new SummarizeTimeEntriesV1.Response()
+            {
+                StartDate = request.StartDate!.Value,
+                EndDate = request.EndDate!.Value,
+                GroupBy = request.GroupBy,
+                TotalHours = rows.Sum(t => t.Hours),
+                BillableHours = rows.Where(t => t.Billable).Sum(t => t.Hours),
+                AcceptedHours = rows.Where(t => t.Status == TimeStatus.Accepted).Sum(t => t.HoursApproved ?? 0),
+                Groups = groups
+            };
+        }
+
+        private sealed record TimeSummaryRow(
+            DateOnly Date,
+            decimal Hours,
+            decimal? HoursApproved,
+            TimeStatus Status,
+            bool Billable,
+            Guid? ProjectId,
+            string? ProjectName,
+            Guid? ClientId,
+            string? ClientName,
+            Guid StaffId,
+            string StaffName,
+            string ChargeCode,
+            Guid? ActivityId,
+            string? ActivityName,
+            string? Task);
 
         public async Task<Result<DeleteTimeV1.Response?>> DeleteTimeV1(DeleteTimeV1.Request request, CancellationToken ct = default)
         {

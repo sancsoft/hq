@@ -192,8 +192,8 @@ public class ChargeCodeServiceV1
             };
 
         sorted = request.SortDirection == SortDirection.Asc
-            ? sorted.ThenBy(t => t.Code.ToLower())
-            : sorted.ThenByDescending(t => t.Code.ToLower());
+            ? sorted.ThenBy(t => t.Code.ToLower()).ThenBy(t => t.Id)
+            : sorted.ThenByDescending(t => t.Code.ToLower()).ThenBy(t => t.Id);
 
         mapped = sorted;
 

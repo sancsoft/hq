@@ -111,7 +111,8 @@ namespace HQ.Server.Invoices
                 // Secondary sorts so ties on the primary sort have a deterministic order
                 .ThenBy(t => t.ClientName.ToLower())
                 .ThenByDescending(t => t.CreatedAt)
-                .ThenBy(t => t.InvoiceNumber);
+                .ThenBy(t => t.InvoiceNumber)
+                .ThenBy(t => t.Id);
 
             if (request.Skip.HasValue)
             {

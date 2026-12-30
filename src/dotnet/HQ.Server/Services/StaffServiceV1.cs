@@ -212,7 +212,7 @@ public class StaffServiceV1
         });
 
 
-        mapped = request.SortDirection == SortDirection.Asc
+        IOrderedQueryable<GetStaffV1.Record> sortedMapped = request.SortDirection == SortDirection.Asc
             ? request.SortBy switch
             {
                 Abstractions.Staff.GetStaffV1.SortColumn.Name => mapped.OrderBy(t => t.Name.ToLower()),
@@ -226,7 +226,7 @@ public class StaffServiceV1
                 Abstractions.Staff.GetStaffV1.SortColumn.BillableHrs => mapped.OrderBy(t => t.BillableHrs),
                 Abstractions.Staff.GetStaffV1.SortColumn.Status => mapped.OrderBy(t => t.Status!.ToLower()),
                 Abstractions.Staff.GetStaffV1.SortColumn.Jurisdiciton => mapped.OrderBy(t => t.Jurisdiciton),
-                _ => mapped,
+                _ => mapped.OrderBy(t => t.Id),
             }
             : request.SortBy switch
             {
@@ -241,8 +241,10 @@ public class StaffServiceV1
                 Abstractions.Staff.GetStaffV1.SortColumn.BillableHrs => mapped.OrderByDescending(t => t.BillableHrs),
                 Abstractions.Staff.GetStaffV1.SortColumn.Status => mapped.OrderByDescending(t => t.Status!.ToLower()),
                 Abstractions.Staff.GetStaffV1.SortColumn.Jurisdiciton => mapped.OrderByDescending(t => t.Jurisdiciton),
-                _ => mapped,
+                _ => mapped.OrderByDescending(t => t.Id),
             };
+
+        mapped = sortedMapped.ThenBy(t => t.Id);
 
         if (request.Skip.HasValue)
         {
