@@ -36,6 +36,12 @@ public record ProjectSearchResult(
     DateOnly? StartDate,
     DateOnly? EndDate);
 
+public record StaffSearchResponse(long? Total, List<StaffSearchResult> Records);
+
+public record ClientSearchResponse(long? Total, List<GetClientsV1.Record> Records);
+
+public record ProjectSearchResponse(long? Total, List<ProjectSearchResult> Records);
+
 [McpServerToolType]
 public class SearchTools
 {
@@ -50,13 +56,14 @@ public class SearchTools
         _projectService = projectService;
     }
 
-    [McpServerTool(Name = "search_staff", ReadOnly = true, UseStructuredContent = true), Description("Search staff members by name (partial match). Returns matching staff with their ids. Call this before tools that take a staffId when the user refers to a person by name, e.g. 'Joe'. Optional filters: currentOnly restricts to staff whose employment is current; status filters by today's plan status, e.g. 'WFH', 'Vacation', 'In The Office'.")]
+    [McpServerTool(Name = "search_staff", ReadOnly = true, UseStructuredContent = true), Description("Search staff members by name (partial match). Returns matching staff with their ids, plus total (the full match count). Call this before tools that take a staffId when the user refers to a person by name, e.g. 'Joe'. Optional filters: currentOnly restricts to staff whose employment is current; status filters by today's plan status, e.g. 'WFH', 'Vacation', 'In The Office'. To page, call again with skip increased by limit while skip + returned records < total.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
-    public async Task<List<StaffSearchResult>> SearchStaff(
+    public async Task<StaffSearchResponse> SearchStaff(
         ClaimsPrincipal? user,
         [Description("Name or partial name to search for, e.g. 'Joe'.")] string query,
         [Description("Optional: true to return only staff whose employment is current (not ended).")] bool? currentOnly = null,
         [Description("Optional today's plan status, e.g. 'In The Office', 'At The Client', 'WFH', 'Vacation', 'Sick', 'Holiday'.")] string? status = null,
+        [Description("Number of matching results to skip (for paging). Defaults to 0.")] int skip = 0,
         [Description("Maximum number of results to return. Defaults to 10.")] int limit = 10,
         CancellationToken ct = default)
     {
@@ -65,45 +72,51 @@ public class SearchTools
             Search = query,
             CurrentOnly = currentOnly,
             Status = string.IsNullOrWhiteSpace(status) ? null : status,
+            Skip = Math.Max(skip, 0),
             Take = Math.Clamp(limit, 1, 100)
         }, ct));
 
-        return response.Records.Select(r => new StaffSearchResult(
-            Id: r.Id,
-            Name: r.Name,
-            FirstName: r.FirstName,
-            LastName: r.LastName,
-            Email: r.Email,
-            StartDate: r.StartDate,
-            EndDate: r.EndDate)).ToList();
+        return new StaffSearchResponse(
+            Total: response.Total,
+            Records: response.Records.Select(r => new StaffSearchResult(
+                Id: r.Id,
+                Name: r.Name,
+                FirstName: r.FirstName,
+                LastName: r.LastName,
+                Email: r.Email,
+                StartDate: r.StartDate,
+                EndDate: r.EndDate)).ToList());
     }
 
-    [McpServerTool(Name = "search_clients", ReadOnly = true, UseStructuredContent = true), Description("Search clients by name (partial match). Returns matching clients with their ids. Call this before tools that take a clientId when the user refers to a client by name, e.g. 'Acme Corp'.")]
+    [McpServerTool(Name = "search_clients", ReadOnly = true, UseStructuredContent = true), Description("Search clients by name (partial match). Returns matching clients with their ids, plus total (the full match count). Call this before tools that take a clientId when the user refers to a client by name, e.g. 'Acme Corp'. To page, call again with skip increased by limit while skip + returned records < total.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
-    public async Task<List<GetClientsV1.Record>> SearchClients(
+    public async Task<ClientSearchResponse> SearchClients(
         ClaimsPrincipal? user,
         [Description("Name or partial name to search for, e.g. 'Acme Corp'.")] string query,
+        [Description("Number of matching results to skip (for paging). Defaults to 0.")] int skip = 0,
         [Description("Maximum number of results to return. Defaults to 10.")] int limit = 10,
         CancellationToken ct = default)
     {
         var response = McpToolSupport.Unwrap(await _clientService.GetClientsV1(new GetClientsV1.Request
         {
             Search = query,
+            Skip = Math.Max(skip, 0),
             Take = Math.Clamp(limit, 1, 100)
         }, ct));
 
-        return response.Records.ToList();
+        return new ClientSearchResponse(Total: response.Total, Records: response.Records.ToList());
     }
 
-    [McpServerTool(Name = "search_projects", ReadOnly = true, UseStructuredContent = true), Description("Search projects by project name, client name, or charge code (partial match), optionally filtered by client id, project manager id, project status, and/or current-only. Returns matching projects with their ids, client, and project manager. Call this before tools that take a projectId when the user refers to a project by name, e.g. 'Project Alpha' or 'Project Beta'. Use search_clients / search_staff first to resolve client or project-manager ids.")]
+    [McpServerTool(Name = "search_projects", ReadOnly = true, UseStructuredContent = true), Description("Search projects by project name, client name, or charge code (partial match), optionally filtered by client id, project manager id, project status, and/or current-only. Returns matching projects with their ids, client, and project manager, plus total (the full match count). Call this before tools that take a projectId when the user refers to a project by name, e.g. 'Project Alpha' or 'Project Beta'. Use search_clients / search_staff first to resolve client or project-manager ids. To page, call again with skip increased by limit while skip + returned records < total.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
-    public async Task<List<ProjectSearchResult>> SearchProjects(
+    public async Task<ProjectSearchResponse> SearchProjects(
         ClaimsPrincipal? user,
         [Description("Optional name, client name, or charge code to search for, e.g. 'Project Alpha'. Omit to list projects matching only the filters.")] string? query = null,
         [Description("Optional client id to restrict to one client.")] Guid? clientId = null,
         [Description("Optional project manager staff id to restrict to projects they manage.")] Guid? projectManagerId = null,
         [Description("Optional project status: Unknown, Draft, WaitingForSale, WaitingForClient, WaitingForStaff, InProduction, Ongoing, Completed, Closed, or Lost.")] string? projectStatus = null,
         [Description("Optional: true to return only current projects (not ended).")] bool? currentOnly = null,
+        [Description("Number of matching results to skip (for paging). Defaults to 0.")] int skip = 0,
         [Description("Maximum number of results to return. Defaults to 10.")] int limit = 10,
         CancellationToken ct = default)
     {
@@ -125,10 +138,13 @@ public class SearchTools
             ProjectManagerId = projectManagerId,
             ProjectStatus = parsedStatus,
             CurrentOnly = currentOnly,
+            Skip = Math.Max(skip, 0),
             Take = Math.Clamp(limit, 1, 100)
         }, ct));
 
-        return response.Records.Select(r => new ProjectSearchResult(
+        return new ProjectSearchResponse(
+            Total: response.Total,
+            Records: response.Records.Select(r => new ProjectSearchResult(
             Id: r.Id,
             ProjectNumber: r.ProjectNumber,
             Name: r.Name,
@@ -139,6 +155,6 @@ public class SearchTools
             ChargeCode: r.ChargeCode,
             Status: r.Status,
             StartDate: r.StartDate,
-            EndDate: r.EndDate)).ToList();
+            EndDate: r.EndDate)).ToList());
     }
 }

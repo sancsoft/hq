@@ -336,57 +336,59 @@ public class ProjectServiceV1
             SummaryPercentCompleteSort = t.Type == ProjectType.Ongoing ? t.BookingPercentComplete : t.TotalPercentCompleteSort,
         });
 
-        mapped = request.SortDirection == SortDirection.Asc
-            ? request.SortBy switch
-            {
-                Abstractions.Projects.GetProjectsV1.SortColumn.ProjectName => mapped.OrderBy(t => t.Name.ToLower()),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ProjectManagerName => mapped.OrderBy(t => t.ProjectManagerName!.ToLower()),
-                Abstractions.Projects.GetProjectsV1.SortColumn.StartDate => mapped.OrderBy(t => t.StartDate),
-                Abstractions.Projects.GetProjectsV1.SortColumn.EndDate => mapped.OrderBy(t => t.EndDate),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ClientName => mapped.OrderBy(t => t.ClientName.ToLower()),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ChargeCode => mapped.OrderBy(t => t.ChargeCode!.ToLower()),
-                Abstractions.Projects.GetProjectsV1.SortColumn.Status => mapped.OrderBy(t => t.ProjectStatus),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingPeriod => mapped.OrderBy(t => t.BookingPeriod),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingStartDate => mapped.OrderBy(t => t.BookingStartDate),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingEndDate => mapped.OrderBy(t => t.BookingEndDate),
-                Abstractions.Projects.GetProjectsV1.SortColumn.TotalHours => mapped.OrderBy(t => t.TotalHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.TotalAvailableHours => mapped.OrderBy(t => t.TotalAvailableHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ThisHours => mapped.OrderBy(t => t.ThisHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ThisPendingHours => mapped.OrderBy(t => t.ThisPendingHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingHours => mapped.OrderBy(t => t.BookingHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingAvailableHours => mapped.OrderBy(t => t.BookingAvailableHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.TotalPercentComplete => mapped.OrderBy(t => t.TotalPercentCompleteSort),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingPercentComplete => mapped.OrderBy(t => t.BookingPercentComplete),
-                Abstractions.Projects.GetProjectsV1.SortColumn.SummaryHoursTotal => mapped.OrderBy(t => t.SummaryHoursTotal),
-                Abstractions.Projects.GetProjectsV1.SortColumn.SummaryHoursAvailable => mapped.OrderBy(t => t.SummaryHoursAvailable),
-                Abstractions.Projects.GetProjectsV1.SortColumn.SummaryPercentComplete => mapped.OrderBy(t => t.SummaryPercentCompleteSort),
-                _ => mapped,
-            }
-            : request.SortBy switch
-            {
-                Abstractions.Projects.GetProjectsV1.SortColumn.ProjectName => mapped.OrderByDescending(t => t.Name.ToLower()),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ProjectManagerName => mapped.OrderByDescending(t => t.ProjectManagerName!.ToLower()),
-                Abstractions.Projects.GetProjectsV1.SortColumn.StartDate => mapped.OrderByDescending(t => t.StartDate),
-                Abstractions.Projects.GetProjectsV1.SortColumn.EndDate => mapped.OrderByDescending(t => t.EndDate),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ClientName => mapped.OrderByDescending(t => t.ClientName.ToLower()),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ChargeCode => mapped.OrderByDescending(t => t.ChargeCode!.ToLower()),
-                Abstractions.Projects.GetProjectsV1.SortColumn.Status => mapped.OrderByDescending(t => t.ProjectStatus),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingPeriod => mapped.OrderByDescending(t => t.BookingPeriod),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingStartDate => mapped.OrderByDescending(t => t.BookingStartDate),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingEndDate => mapped.OrderByDescending(t => t.BookingEndDate),
-                Abstractions.Projects.GetProjectsV1.SortColumn.TotalHours => mapped.OrderByDescending(t => t.TotalHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.TotalAvailableHours => mapped.OrderByDescending(t => t.TotalAvailableHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ThisHours => mapped.OrderByDescending(t => t.ThisHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.ThisPendingHours => mapped.OrderByDescending(t => t.ThisPendingHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingHours => mapped.OrderByDescending(t => t.BookingHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingAvailableHours => mapped.OrderByDescending(t => t.BookingAvailableHours),
-                Abstractions.Projects.GetProjectsV1.SortColumn.TotalPercentComplete => mapped.OrderByDescending(t => t.TotalPercentCompleteSort),
-                Abstractions.Projects.GetProjectsV1.SortColumn.BookingPercentComplete => mapped.OrderByDescending(t => t.BookingPercentComplete),
-                Abstractions.Projects.GetProjectsV1.SortColumn.SummaryHoursTotal => mapped.OrderByDescending(t => t.SummaryHoursTotal),
-                Abstractions.Projects.GetProjectsV1.SortColumn.SummaryHoursAvailable => mapped.OrderByDescending(t => t.SummaryHoursAvailable),
-                Abstractions.Projects.GetProjectsV1.SortColumn.SummaryPercentComplete => mapped.OrderByDescending(t => t.SummaryPercentCompleteSort),
-                _ => mapped,
-            };
+        IOrderedQueryable<GetProjectsV1.Record> sortedMapped = request.SortDirection == SortDirection.Asc
+    ? request.SortBy switch
+    {
+        Abstractions.Projects.GetProjectsV1.SortColumn.ProjectName => mapped.OrderBy(t => t.Name.ToLower()),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ProjectManagerName => mapped.OrderBy(t => t.ProjectManagerName!.ToLower()),
+        Abstractions.Projects.GetProjectsV1.SortColumn.StartDate => mapped.OrderBy(t => t.StartDate),
+        Abstractions.Projects.GetProjectsV1.SortColumn.EndDate => mapped.OrderBy(t => t.EndDate),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ClientName => mapped.OrderBy(t => t.ClientName.ToLower()),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ChargeCode => mapped.OrderBy(t => t.ChargeCode!.ToLower()),
+        Abstractions.Projects.GetProjectsV1.SortColumn.Status => mapped.OrderBy(t => t.ProjectStatus),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingPeriod => mapped.OrderBy(t => t.BookingPeriod),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingStartDate => mapped.OrderBy(t => t.BookingStartDate),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingEndDate => mapped.OrderBy(t => t.BookingEndDate),
+        Abstractions.Projects.GetProjectsV1.SortColumn.TotalHours => mapped.OrderBy(t => t.TotalHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.TotalAvailableHours => mapped.OrderBy(t => t.TotalAvailableHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ThisHours => mapped.OrderBy(t => t.ThisHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ThisPendingHours => mapped.OrderBy(t => t.ThisPendingHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingHours => mapped.OrderBy(t => t.BookingHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingAvailableHours => mapped.OrderBy(t => t.BookingAvailableHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.TotalPercentComplete => mapped.OrderBy(t => t.TotalPercentCompleteSort),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingPercentComplete => mapped.OrderBy(t => t.BookingPercentComplete),
+        Abstractions.Projects.GetProjectsV1.SortColumn.SummaryHoursTotal => mapped.OrderBy(t => t.SummaryHoursTotal),
+        Abstractions.Projects.GetProjectsV1.SortColumn.SummaryHoursAvailable => mapped.OrderBy(t => t.SummaryHoursAvailable),
+        Abstractions.Projects.GetProjectsV1.SortColumn.SummaryPercentComplete => mapped.OrderBy(t => t.SummaryPercentCompleteSort),
+        _ => mapped.OrderBy(t => t.Id),
+    }
+    : request.SortBy switch
+    {
+        Abstractions.Projects.GetProjectsV1.SortColumn.ProjectName => mapped.OrderByDescending(t => t.Name.ToLower()),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ProjectManagerName => mapped.OrderByDescending(t => t.ProjectManagerName!.ToLower()),
+        Abstractions.Projects.GetProjectsV1.SortColumn.StartDate => mapped.OrderByDescending(t => t.StartDate),
+        Abstractions.Projects.GetProjectsV1.SortColumn.EndDate => mapped.OrderByDescending(t => t.EndDate),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ClientName => mapped.OrderByDescending(t => t.ClientName.ToLower()),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ChargeCode => mapped.OrderByDescending(t => t.ChargeCode!.ToLower()),
+        Abstractions.Projects.GetProjectsV1.SortColumn.Status => mapped.OrderByDescending(t => t.ProjectStatus),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingPeriod => mapped.OrderByDescending(t => t.BookingPeriod),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingStartDate => mapped.OrderByDescending(t => t.BookingStartDate),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingEndDate => mapped.OrderByDescending(t => t.BookingEndDate),
+        Abstractions.Projects.GetProjectsV1.SortColumn.TotalHours => mapped.OrderByDescending(t => t.TotalHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.TotalAvailableHours => mapped.OrderByDescending(t => t.TotalAvailableHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ThisHours => mapped.OrderByDescending(t => t.ThisHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.ThisPendingHours => mapped.OrderByDescending(t => t.ThisPendingHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingHours => mapped.OrderByDescending(t => t.BookingHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingAvailableHours => mapped.OrderByDescending(t => t.BookingAvailableHours),
+        Abstractions.Projects.GetProjectsV1.SortColumn.TotalPercentComplete => mapped.OrderByDescending(t => t.TotalPercentCompleteSort),
+        Abstractions.Projects.GetProjectsV1.SortColumn.BookingPercentComplete => mapped.OrderByDescending(t => t.BookingPercentComplete),
+        Abstractions.Projects.GetProjectsV1.SortColumn.SummaryHoursTotal => mapped.OrderByDescending(t => t.SummaryHoursTotal),
+        Abstractions.Projects.GetProjectsV1.SortColumn.SummaryHoursAvailable => mapped.OrderByDescending(t => t.SummaryHoursAvailable),
+        Abstractions.Projects.GetProjectsV1.SortColumn.SummaryPercentComplete => mapped.OrderByDescending(t => t.SummaryPercentCompleteSort),
+        _ => mapped.OrderByDescending(t => t.Id),
+    };
+
+        mapped = sortedMapped.ThenBy(t => t.Id);
 
         if (request.Skip.HasValue)
         {

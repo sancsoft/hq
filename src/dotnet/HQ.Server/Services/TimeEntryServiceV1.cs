@@ -829,7 +829,8 @@ namespace HQ.Server.Services
                     .ThenBy(t => t.Date)
                     .ThenBy(t => t.StaffName!.ToLower())
                     .ThenBy(t => t.ClientName!.ToLower())
-                    .ThenBy(t => t.ProjectName!.ToLower());
+                    .ThenBy(t => t.ProjectName!.ToLower())
+                    .ThenBy(t => t.Id);
 
                 mapped = sorted;
             }

@@ -27,7 +27,7 @@ public class ProjectStatusReportTools
         _psrService = psrService;
     }
 
-    [McpServerTool(Name = "list_project_status_reports", ReadOnly = true, UseStructuredContent = true), Description("List weekly project status reports (PSRs), optionally filtered by search text, project, project manager, submission state, date range, period, or active-only (InProduction/Ongoing projects with a non-gray status). Use search_projects first to resolve a project name to an id.")]
+    [McpServerTool(Name = "list_project_status_reports", ReadOnly = true, UseStructuredContent = true), Description("List weekly project status reports (PSRs), optionally filtered by search text, project, project manager, submission state, date range, period, or active-only (InProduction/Ongoing projects with a non-gray status). The response includes total (the full match count); to page, call again with skip increased by limit while skip + returned records < total. Use search_projects first to resolve a project name to an id.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
     public async Task<GetProjectStatusReportsV1.Response> ListProjectStatusReports(
         ClaimsPrincipal? user,
@@ -39,6 +39,7 @@ public class ProjectStatusReportTools
         [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used when startDate/endDate are not both given.")] string? period = null,
         [Description("Optional: true to return only PSRs for active projects (InProduction or Ongoing, non-gray).")] bool? activeOnly = null,
         [Description("Optional name, client name, charge code, or project manager name to search for.")] string? search = null,
+        [Description("Number of matching results to skip (for paging). Defaults to 0.")] int skip = 0,
         [Description("Maximum number of results to return. Defaults to 25.")] int limit = 25,
         CancellationToken ct = default)
     {
@@ -52,6 +53,7 @@ public class ProjectStatusReportTools
             Period = McpToolSupport.ParsePeriod(period),
             ActiveOnly = activeOnly ?? false,
             Search = string.IsNullOrWhiteSpace(search) ? null : search,
+            Skip = Math.Max(skip, 0),
             Take = Math.Clamp(limit, 1, 100)
         }, ct));
     }

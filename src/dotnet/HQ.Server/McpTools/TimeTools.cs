@@ -69,7 +69,7 @@ public class TimeTools
         }, ct));
     }
 
-    [McpServerTool(Name = "list_time_entries", ReadOnly = true, UseStructuredContent = true), Description("List individual time entries with date, task, description, activity, charge code, and hours, for narrative answers like 'what did Joe do last week?'. Use search_staff, search_projects, or search_clients first to resolve names to ids. Provide either startDate+endDate or a period; defaults to the current week. Optional invoiced/billable filters restrict to invoiced or billable entries only.")]
+    [McpServerTool(Name = "list_time_entries", ReadOnly = true, UseStructuredContent = true), Description("List individual time entries with date, task, description, activity, charge code, and hours, for narrative answers like 'what did Joe do last week?'. Use search_staff, search_projects, or search_clients first to resolve names to ids. Provide either startDate+endDate or a period; defaults to the current week. Optional invoiced/billable filters restrict to invoiced or billable entries only. The response includes total (the full match count); to page, call again with skip increased by limit while skip + returned records < total. For large sets, prefer summarize_time_entries or export_time_entries instead of paging raw entries into context.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
     public async Task<GetTimesV1.Response> ListTimeEntries(
         ClaimsPrincipal? user,
@@ -81,6 +81,7 @@ public class TimeTools
         [Description("Optional staff id to restrict to one person.")] Guid? staffId = null,
         [Description("Optional: true for invoiced entries only, false for not-yet-invoiced only.")] bool? invoiced = null,
         [Description("Optional: true for billable entries only, false for non-billable only.")] bool? billable = null,
+        [Description("Number of matching entries to skip (for paging). Defaults to 0.")] int skip = 0,
         [Description("Maximum number of entries to return. Defaults to 50, maximum 200.")] int limit = 50,
         CancellationToken ct = default)
     {
@@ -110,6 +111,7 @@ public class TimeTools
             StaffId = staffId,
             Invoiced = invoiced,
             Billable = billable,
+            Skip = Math.Max(skip, 0),
             Take = Math.Clamp(limit, 1, 200),
             SortBy = GetTimesV1.SortColumn.Date,
             SortDirection = Abstractions.Enumerations.SortDirection.Asc

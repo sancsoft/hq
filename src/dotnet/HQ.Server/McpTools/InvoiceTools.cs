@@ -14,6 +14,8 @@ using ModelContextProtocol.Server;
 
 namespace HQ.Server.McpTools;
 
+public record InvoiceListResponse(long? Total, List<GetInvoicesV1.Record> Records);
+
 [McpServerToolType]
 public class InvoiceTools
 {
@@ -26,15 +28,16 @@ public class InvoiceTools
         _clientService = clientService;
     }
 
-    [McpServerTool(Name = "list_invoices", ReadOnly = true, UseStructuredContent = true), Description("List invoices, optionally filtered by search text, client, period, or date range. Use search_clients first to resolve a client name to an id.")]
+    [McpServerTool(Name = "list_invoices", ReadOnly = true, UseStructuredContent = true), Description("List invoices, optionally filtered by search text, client, period, or date range. Returns records plus total (the full match count). Use search_clients first to resolve a client name to an id. To page, call again with skip increased by limit while skip + returned records < total.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
-    public async Task<List<GetInvoicesV1.Record>> ListInvoices(
+    public async Task<InvoiceListResponse> ListInvoices(
         ClaimsPrincipal? user,
         [Description("Optional search text, e.g. client name or invoice number.")] string? search = null,
         [Description("Optional client id to restrict to one client.")] Guid? clientId = null,
         [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used when startDate/endDate are not both given.")] string? period = null,
         [Description("Optional start date in yyyy-MM-dd format.")] DateOnly? startDate = null,
         [Description("Optional end date in yyyy-MM-dd format.")] DateOnly? endDate = null,
+        [Description("Number of matching results to skip (for paging). Defaults to 0.")] int skip = 0,
         [Description("Maximum number of results to return. Defaults to 25.")] int limit = 25,
         CancellationToken ct = default)
     {
@@ -45,10 +48,11 @@ public class InvoiceTools
             Period = McpToolSupport.ParsePeriod(period),
             StartDate = startDate,
             EndDate = endDate,
+            Skip = Math.Max(skip, 0),
             Take = Math.Clamp(limit, 1, 100)
         }, ct));
 
-        return response.Records.ToList();
+        return new InvoiceListResponse(Total: response.Total, Records: response.Records.ToList());
     }
 
     [McpServerTool(Name = "get_invoice_details", ReadOnly = true, UseStructuredContent = true), Description("Get one invoice in full: totals, hour breakdowns, and the per-charge-code breakdown. Use list_invoices first to find the invoice id.")]
