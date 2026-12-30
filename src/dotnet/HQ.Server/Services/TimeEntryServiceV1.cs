@@ -860,6 +860,167 @@ namespace HQ.Server.Services
             return response;
         }
 
+        public async Task<Result<SummarizeTimeEntriesV1.Response>> SummarizeTimeEntriesV1(SummarizeTimeEntriesV1.Request request, CancellationToken ct = default)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+
+            if (request.StartDate.HasValue && request.EndDate.HasValue)
+            {
+                if (request.StartDate.Value > request.EndDate.Value)
+                {
+                    return Result.Fail("Invalid date range.");
+                }
+            }
+            else if (request.Period.HasValue && request.Period.Value != Period.Custom)
+            {
+                request.StartDate = today.GetPeriodStartDate(request.Period.Value);
+                request.EndDate = today.GetPeriodEndDate(request.Period.Value);
+            }
+            else
+            {
+                request.StartDate = today.GetPeriodStartDate(Period.Week);
+                request.EndDate = today.GetPeriodEndDate(Period.Week);
+            }
+
+            var records = _context.Times
+                .AsNoTracking()
+                .Include(t => t.ChargeCode).ThenInclude(t => t.Project).ThenInclude(t => t!.Client)
+                .AsQueryable();
+
+            if (request.StartDate.HasValue)
+            {
+                records = records.Where(t => t.Date >= request.StartDate);
+            }
+
+            if (request.EndDate.HasValue)
+            {
+                records = records.Where(t => t.Date <= request.EndDate);
+            }
+
+            if (request.StaffId.HasValue)
+            {
+                records = records.Where(t => t.StaffId == request.StaffId);
+            }
+
+            if (request.ProjectId.HasValue)
+            {
+                records = records.Where(t => t.ChargeCode.ProjectId == request.ProjectId);
+            }
+
+            if (request.ClientId.HasValue)
+            {
+                records = records.Where(t => t.ChargeCode.Project!.ClientId == request.ClientId);
+            }
+
+            if (!string.IsNullOrEmpty(request.ChargeCode))
+            {
+                records = records.Where(t => t.ChargeCode.Code == request.ChargeCode);
+            }
+
+            if (request.Invoiced.HasValue)
+            {
+                records = records.Where(t => request.Invoiced.Value ? t.InvoiceId != null : t.InvoiceId == null);
+            }
+
+            if (request.Billable.HasValue)
+            {
+                records = records.Where(t => t.ChargeCode.Billable == request.Billable.Value);
+            }
+
+            // Project to a flat shape, then group in memory: EF Core cannot
+            // translate GroupBy over the nullable ChargeCode.Project chain.
+            var rows = await records
+                .Select(t => new TimeSummaryRow(
+                    t.Date,
+                    t.Hours,
+                    t.HoursApproved,
+                    t.Status,
+                    t.ChargeCode.Billable,
+                    t.ChargeCode.Project != null ? t.ChargeCode.Project.Id : (Guid?)null,
+                    t.ChargeCode.Project != null ? t.ChargeCode.Project.Name : null,
+                    t.ChargeCode.Project != null ? t.ChargeCode.Project.ClientId : (Guid?)null,
+                    t.ChargeCode.Project != null ? t.ChargeCode.Project.Client.Name : null,
+                    t.StaffId,
+                    t.Staff.Name,
+                    t.ChargeCode.Code,
+                    t.ActivityId,
+                    t.Activity != null ? t.Activity.Name : null,
+                    t.Task))
+                .ToListAsync(ct);
+
+            static HQ.Abstractions.Times.SummarizeTimeEntriesV1.Group ToGroup(Guid? id, string name, IEnumerable<TimeSummaryRow> entries)
+            {
+                var materialized = entries.ToList();
+                return new SummarizeTimeEntriesV1.Group()
+                {
+                    Id = id,
+                    Name = name,
+                    Hours = materialized.Sum(t => t.Hours),
+                    BillableHours = materialized.Where(t => t.Billable).Sum(t => t.Hours),
+                    AcceptedHours = materialized
+                        .Where(t => t.Status == TimeStatus.Accepted)
+                        .Sum(t => t.HoursApproved ?? 0),
+                    EntryCount = materialized.Count
+                };
+            }
+
+            var groups = request.GroupBy switch
+            {
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Client => rows
+                    .GroupBy(t => new { t.ClientId, Name = t.ClientName ?? "Unassigned" })
+                    .Select(g => ToGroup(g.Key.ClientId, g.Key.Name, g)),
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Staff => rows
+                    .GroupBy(t => new { t.StaffId, t.StaffName })
+                    .Select(g => ToGroup(g.Key.StaffId, g.Key.StaffName, g)),
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.ChargeCode => rows
+                    .GroupBy(t => t.ChargeCode)
+                    .Select(g => ToGroup(null, g.Key, g)),
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Day => rows
+                    .GroupBy(t => t.Date)
+                    .Select(g => ToGroup(null, g.Key.ToString("yyyy-MM-dd"), g)),
+                // Activities are defined per project, so group by activity id
+                // rather than name: the same name on different projects is
+                // a different activity.
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Activity => rows
+                    .GroupBy(t => new { t.ActivityId, Name = t.ActivityName ?? "Unassigned" })
+                    .Select(g => ToGroup(g.Key.ActivityId, g.Key.Name, g)),
+                HQ.Abstractions.Times.SummarizeTimeEntriesV1.GroupBy.Task => rows
+                    .GroupBy(t => string.IsNullOrWhiteSpace(t.Task) ? "Unassigned" : t.Task)
+                    .Select(g => ToGroup(null, g.Key, g)),
+                _ => rows
+                    .GroupBy(t => new { t.ProjectId, Name = t.ProjectName ?? "Unassigned" })
+                    .Select(g => ToGroup(g.Key.ProjectId, g.Key.Name, g))
+            };
+
+            return new SummarizeTimeEntriesV1.Response()
+            {
+                StartDate = request.StartDate!.Value,
+                EndDate = request.EndDate!.Value,
+                GroupBy = request.GroupBy,
+                TotalHours = rows.Sum(t => t.Hours),
+                BillableHours = rows.Where(t => t.Billable).Sum(t => t.Hours),
+                AcceptedHours = rows.Where(t => t.Status == TimeStatus.Accepted).Sum(t => t.HoursApproved ?? 0),
+                Groups = groups.OrderByDescending(g => g.Hours).ToList()
+            };
+        }
+
+        private sealed record TimeSummaryRow(
+            DateOnly Date,
+            decimal Hours,
+            decimal? HoursApproved,
+            TimeStatus Status,
+            bool Billable,
+            Guid? ProjectId,
+            string? ProjectName,
+            Guid? ClientId,
+            string? ClientName,
+            Guid StaffId,
+            string StaffName,
+            string ChargeCode,
+            Guid? ActivityId,
+            string? ActivityName,
+            string? Task);
+
         public async Task<Result<DeleteTimeV1.Response?>> DeleteTimeV1(DeleteTimeV1.Request request, CancellationToken ct = default)
         {
             var time = await _context.Times

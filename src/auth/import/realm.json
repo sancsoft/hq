@@ -678,7 +678,7 @@
     "enabled" : true,
     "alwaysDisplayInConsole" : true,
     "clientAuthenticatorType" : "client-secret",
-    "redirectUris" : [ "http://localhost:4200/callback", "http://localhost:5186/swagger/oauth2-redirect.html" ],
+    "redirectUris" : [ "http://localhost:4200/callback", "http://localhost:5186/swagger/oauth2-redirect.html", "http://127.0.0.1:*/callback", "http://localhost:*/callback" ],
     "webOrigins" : [ "+" ],
     "notBefore" : 0,
     "bearerOnly" : false,

@@ -567,4 +567,142 @@ public class ProjectServiceV1
 
         return new RemoveProjectMemberV1.Response();
     }
+
+    public async Task<Result<GetProjectRosterV1.Response>> GetProjectRosterV1(GetProjectRosterV1.Request request, CancellationToken ct = default)
+    {
+        var project = await _context.Projects
+            .AsNoTracking()
+            .Include(t => t.ProjectManager)
+            .SingleOrDefaultAsync(t => t.Id == request.ProjectId, ct);
+
+        if (project == null)
+        {
+            return Result.Fail($"Project {request.ProjectId} was not found.");
+        }
+
+        var members = await _context.ProjectMembers
+            .AsNoTracking()
+            .Include(t => t.Staff)
+            .Where(t => t.ProjectId == request.ProjectId)
+            .Select(t => new GetProjectRosterV1.Record()
+            {
+                StaffId = t.StaffId,
+                Name = t.Staff.Name,
+                FirstName = t.Staff.FirstName,
+                LastName = t.Staff.LastName,
+                Email = t.Staff.Email,
+                StartDate = t.Staff.StartDate,
+                EndDate = t.Staff.EndDate,
+                IsProjectManager = project.ProjectManagerId.HasValue && project.ProjectManagerId.Value == t.StaffId,
+                IsMember = true
+            })
+            .ToListAsync(ct);
+
+        // The project manager is not necessarily rostered, but the roster
+        // tools should still surface them.
+        if (project.ProjectManagerId.HasValue && members.All(m => m.StaffId != project.ProjectManagerId.Value))
+        {
+            var manager = await _context.Staff
+                .AsNoTracking()
+                .SingleOrDefaultAsync(t => t.Id == project.ProjectManagerId.Value, ct);
+
+            if (manager != null)
+            {
+                members.Add(new GetProjectRosterV1.Record()
+                {
+                    StaffId = manager.Id,
+                    Name = manager.Name,
+                    FirstName = manager.FirstName,
+                    LastName = manager.LastName,
+                    Email = manager.Email,
+                    StartDate = manager.StartDate,
+                    EndDate = manager.EndDate,
+                    IsProjectManager = true,
+                    IsMember = false
+                });
+            }
+        }
+
+        return new GetProjectRosterV1.Response()
+        {
+            ProjectId = project.Id,
+            ProjectName = project.Name,
+            ProjectManagerId = project.ProjectManagerId,
+            ProjectManagerName = project.ProjectManager?.Name,
+            Members = members.OrderBy(m => m.Name).ToList()
+        };
+    }
+
+    public async Task<Result<GetStaffProjectsV1.Response>> GetStaffProjectsV1(GetStaffProjectsV1.Request request, CancellationToken ct = default)
+    {
+        var staff = await _context.Staff
+            .AsNoTracking()
+            .SingleOrDefaultAsync(t => t.Id == request.StaffId, ct);
+
+        if (staff == null)
+        {
+            return Result.Fail($"Staff member {request.StaffId} was not found.");
+        }
+
+        // Roster membership and project management are independent
+        // relationships: a person can manage projects they are not
+        // rostered on. Return the union, flagged by IsMember.
+        var memberProjects = await _context.ProjectMembers
+            .AsNoTracking()
+            .Include(t => t.Project)
+            .ThenInclude(t => t.Client)
+            .Include(t => t.Project)
+            .ThenInclude(t => t.ProjectManager)
+            .Where(t => t.StaffId == request.StaffId)
+            .Select(t => new GetStaffProjectsV1.Record()
+            {
+                ProjectId = t.ProjectId,
+                ProjectNumber = t.Project.ProjectNumber,
+                Name = t.Project.Name,
+                ClientId = t.Project.ClientId,
+                ClientName = t.Project.Client.Name,
+                ProjectManagerId = t.Project.ProjectManagerId,
+                ProjectManagerName = t.Project.ProjectManager != null ? t.Project.ProjectManager.Name : null,
+                Status = t.Project.Status,
+                StartDate = t.Project.StartDate,
+                EndDate = t.Project.EndDate,
+                IsProjectManager = t.Project.ProjectManagerId.HasValue && t.Project.ProjectManagerId.Value == request.StaffId,
+                IsMember = true
+            })
+            .ToListAsync(ct);
+
+        var managedProjects = await _context.Projects
+            .AsNoTracking()
+            .Include(t => t.Client)
+            .Include(t => t.ProjectManager)
+            .Where(t => t.ProjectManagerId == request.StaffId)
+            .Select(t => new GetStaffProjectsV1.Record()
+            {
+                ProjectId = t.Id,
+                ProjectNumber = t.ProjectNumber,
+                Name = t.Name,
+                ClientId = t.ClientId,
+                ClientName = t.Client.Name,
+                ProjectManagerId = t.ProjectManagerId,
+                ProjectManagerName = t.ProjectManager != null ? t.ProjectManager.Name : null,
+                Status = t.Status,
+                StartDate = t.StartDate,
+                EndDate = t.EndDate,
+                IsProjectManager = true,
+                IsMember = false
+            })
+            .ToListAsync(ct);
+
+        var projects = memberProjects
+            .Concat(managedProjects.Where(p => memberProjects.All(m => m.ProjectId != p.ProjectId)))
+            .OrderBy(p => p.Name)
+            .ToList();
+
+        return new GetStaffProjectsV1.Response()
+        {
+            StaffId = staff.Id,
+            StaffName = staff.Name,
+            Projects = projects
+        };
+    }
 }
