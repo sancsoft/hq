@@ -26,5 +26,6 @@ public class Project : Base
     public Decimal TimeEntryMaxHours { get; set; } = 4;
     public ICollection<ProjectActivity> Activities { get; set; } = new List<ProjectActivity>();
     public ICollection<ProjectMember> ProjectMembers { get; set; } = new List<ProjectMember>();
+    public ProjectColorStatus ColorStatus { get; set; }
     public TaskRequirement TaskRequirement { get; set; } = TaskRequirement.Optional;
 }
