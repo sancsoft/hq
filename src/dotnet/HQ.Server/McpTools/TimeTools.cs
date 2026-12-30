@@ -22,14 +22,14 @@ public class TimeTools
         _timeEntryService = timeEntryService;
     }
 
-    [McpServerTool(Name = "summarize_time_entries", ReadOnly = true, UseStructuredContent = true), Description("Aggregate time entries grouped by one or more dimensions (Project, Client, Staff, ChargeCode, Day, Activity, Task), in the order given — e.g. [\"Client\", \"Project\"] for hours per project within each client, or [\"Staff\", \"Project\"]. Use this for 'how much time / what was most of the time spent on' questions. Resolve names with search_projects, search_clients, or search_staff first. Provide either startDate+endDate or a period (Week, LastWeek, Month, LastMonth, Quarter, Year, Today); defaults to the current week. Activities are defined per project, so use a projectId filter to disambiguate same-named activities. Entries without an activity or task are grouped as 'Unassigned'. Optional invoiced/billable filters restrict to invoiced or billable entries only.")]
+    [McpServerTool(Name = "summarize_time_entries", ReadOnly = true, UseStructuredContent = true), Description("Aggregate time entries grouped by one or more dimensions (Project, Client, Staff, ChargeCode, Day, Activity, Task), in the order given — e.g. [\"Client\", \"Project\"] for hours per project within each client, or [\"Staff\", \"Project\"]. Use this for 'how much time / what was most of the time spent on' questions. Resolve names with search_projects, search_clients, or search_staff first. Provide startDate and/or endDate, or a period (Week, LastWeek, Month, LastMonth, Quarter, Year, Today) — explicit dates take precedence; defaults to the current week. Activities are defined per project, so use a projectId filter to disambiguate same-named activities. Entries without an activity or task are grouped as 'Unassigned'. Optional invoiced/billable filters restrict to invoiced or billable entries only.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
     public async Task<SummarizeTimeEntriesV1.Response> SummarizeTimeEntries(
         ClaimsPrincipal? user,
         [Description("Dimensions to group by, in order (first dimension is primary). Each must be one of: Project, Client, Staff, ChargeCode, Day, Activity, Task. No duplicates. Defaults to [\"Project\"].")] string[]? groupBy = null,
         [Description("Start date in yyyy-MM-dd format.")] DateOnly? startDate = null,
         [Description("End date in yyyy-MM-dd format.")] DateOnly? endDate = null,
-        [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used when startDate/endDate are not both given.")] string? period = null,
+        [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used only when neither startDate nor endDate is given.")] string? period = null,
         [Description("Optional project id to restrict to one project.")] Guid? projectId = null,
         [Description("Optional client id to restrict to one client.")] Guid? clientId = null,
         [Description("Optional staff id to restrict to one person.")] Guid? staffId = null,
@@ -69,13 +69,13 @@ public class TimeTools
         }, ct));
     }
 
-    [McpServerTool(Name = "list_time_entries", ReadOnly = true, UseStructuredContent = true), Description("List individual time entries with date, task, description, activity, charge code, and hours, for narrative answers like 'what did Joe do last week?'. Use search_staff, search_projects, or search_clients first to resolve names to ids. Provide either startDate+endDate or a period; defaults to the current week. Optional invoiced/billable filters restrict to invoiced or billable entries only. The response includes total (the full match count); to page, call again with skip increased by limit while skip + returned records < total. For large sets, prefer summarize_time_entries or export_time_entries instead of paging raw entries into context.")]
+    [McpServerTool(Name = "list_time_entries", ReadOnly = true, UseStructuredContent = true), Description("List individual time entries with date, task, description, activity, charge code, and hours, for narrative answers like 'what did Joe do last week?'. Use search_staff, search_projects, or search_clients first to resolve names to ids. Provide startDate and/or endDate, or a period (explicit dates take precedence); defaults to the current week. Optional invoiced/billable filters restrict to invoiced or billable entries only. The response includes total (the full match count); to page, call again with skip increased by limit while skip + returned records < total. For large sets, prefer summarize_time_entries or export_time_entries instead of paging raw entries into context.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
     public async Task<GetTimesV1.Response> ListTimeEntries(
         ClaimsPrincipal? user,
         [Description("Start date in yyyy-MM-dd format.")] DateOnly? startDate = null,
         [Description("End date in yyyy-MM-dd format.")] DateOnly? endDate = null,
-        [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used when startDate/endDate are not both given.")] string? period = null,
+        [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used only when neither startDate nor endDate is given.")] string? period = null,
         [Description("Optional project id to restrict to one project.")] Guid? projectId = null,
         [Description("Optional client id to restrict to one client.")] Guid? clientId = null,
         [Description("Optional staff id to restrict to one person.")] Guid? staffId = null,
@@ -87,18 +87,22 @@ public class TimeTools
     {
         var parsedPeriod = McpToolSupport.ParsePeriod(period);
 
-        // GetTimesV1 with no period and no range returns every time entry
-        // ever recorded, so fall back to the current week.
-        if (!parsedPeriod.HasValue && !(startDate.HasValue && endDate.HasValue))
+        // Explicit dates take precedence over period: GetTimesV1 overwrites
+        // StartDate/EndDate whenever Period is set. A single bound is honored
+        // as an open-ended range. With neither dates nor a period the query
+        // would scan every entry ever recorded, so default to the current week.
+        if (startDate.HasValue || endDate.HasValue)
         {
-            parsedPeriod = Abstractions.Enumerations.Period.Week;
-        }
+            if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            {
+                throw new McpException("startDate must be on or before endDate.");
+            }
 
-        // GetTimesV1 only derives a range from Period when StartDate/EndDate
-        // are unset, and only validates ranges for Custom periods.
-        if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            parsedPeriod = null;
+        }
+        else
         {
-            throw new McpException("startDate must be on or before endDate.");
+            parsedPeriod ??= Abstractions.Enumerations.Period.Week;
         }
 
         return McpToolSupport.Unwrap(await _timeEntryService.GetTimesV1(new GetTimesV1.Request

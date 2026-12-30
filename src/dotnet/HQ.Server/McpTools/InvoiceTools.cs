@@ -34,18 +34,27 @@ public class InvoiceTools
         ClaimsPrincipal? user,
         [Description("Optional search text, e.g. client name or invoice number.")] string? search = null,
         [Description("Optional client id to restrict to one client.")] Guid? clientId = null,
-        [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used when startDate/endDate are not both given.")] string? period = null,
+        [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used only when neither startDate nor endDate is given.")] string? period = null,
         [Description("Optional start date in yyyy-MM-dd format.")] DateOnly? startDate = null,
         [Description("Optional end date in yyyy-MM-dd format.")] DateOnly? endDate = null,
         [Description("Number of matching results to skip (for paging). Defaults to 0.")] int skip = 0,
         [Description("Maximum number of results to return. Defaults to 25.")] int limit = 25,
         CancellationToken ct = default)
     {
+        // Explicit dates take precedence over period: GetInvoicesV1
+        // overwrites StartDate/EndDate whenever Period is set. A single
+        // bound is honored as an open-ended range.
+        var parsedPeriod = McpToolSupport.ParsePeriod(period);
+        if (startDate.HasValue || endDate.HasValue)
+        {
+            parsedPeriod = null;
+        }
+
         var response = McpToolSupport.Unwrap(await _invoicesService.GetInvoicesV1(new GetInvoicesV1.Request
         {
             Search = string.IsNullOrWhiteSpace(search) ? null : search,
             clientId = clientId,
-            Period = McpToolSupport.ParsePeriod(period),
+            Period = parsedPeriod,
             StartDate = startDate,
             EndDate = endDate,
             Skip = Math.Max(skip, 0),

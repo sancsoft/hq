@@ -874,11 +874,18 @@ namespace HQ.Server.Services
                 return Result.Fail("groupBy dimensions must not repeat.");
             }
 
+            if (request.GroupBy.Any(t => !Enum.IsDefined(t)))
+            {
+                return Result.Fail("groupBy contains an unknown dimension.");
+            }
+
             var today = DateOnly.FromDateTime(DateTime.Today);
 
-            if (request.StartDate.HasValue && request.EndDate.HasValue)
+            // Explicit dates take precedence over period. A single bound is
+            // honored as an open-ended range.
+            if (request.StartDate.HasValue || request.EndDate.HasValue)
             {
-                if (request.StartDate.Value > request.EndDate.Value)
+                if (request.StartDate.HasValue && request.EndDate.HasValue && request.StartDate.Value > request.EndDate.Value)
                 {
                     return Result.Fail("Invalid date range.");
                 }

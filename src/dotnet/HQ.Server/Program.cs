@@ -176,17 +176,22 @@ builder.Services.AddAuthentication(options =>
     // Advertise the RFC 9728 protected-resource metadata on every 401 so
     // OAuth clients (e.g. MCP clients) discover Keycloak as the
     // authorization server instead of treating this server as one.
-    options.Events = new JwtBearerEvents
+    // Only advertise when MCP is enabled, so the metadata endpoint
+    // always exists alongside the challenge header.
+    if (serverOptions.EnableMcp)
     {
-        OnChallenge = context =>
+        options.Events = new JwtBearerEvents
         {
-            context.HandleResponse();
-            var prmUrl = $"{context.Request.Scheme}://{context.Request.Host}/.well-known/oauth-protected-resource";
-            context.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{prmUrl}\"";
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        }
-    };
+            OnChallenge = context =>
+            {
+                context.HandleResponse();
+                var prmUrl = $"{context.Request.Scheme}://{context.Request.Host}/.well-known/oauth-protected-resource";
+                context.Response.Headers.WWWAuthenticate = $"Bearer resource_metadata=\"{prmUrl}\"";
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+        };
+    }
 })
 .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, options =>
 {

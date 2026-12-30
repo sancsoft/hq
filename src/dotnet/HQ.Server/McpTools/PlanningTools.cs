@@ -79,6 +79,11 @@ public class PlanningTools
             response.Staff = response.Staff
                 .Where(s => s.StaffId == staffId.Value)
                 .ToList();
+
+            // The service computes these from the unfiltered set, so recompute
+            // them to match the filtered Staff list.
+            response.TotalPoints = response.Staff.Sum(t => t.Points.Where(x => x.ChargeCodeId.HasValue).Count());
+            response.EmptyPoints = response.Staff.Count * 10 - response.TotalPoints;
         }
 
         return response;

@@ -23,13 +23,13 @@ public class ExportTools
         _timeEntryService = timeEntryService;
     }
 
-    [McpServerTool(Name = "export_time_entries", ReadOnly = true), Description("Export time entries as a CSV file. Returns the file as an embedded resource (downloadable by the client) plus a short text summary. Filters mirror list_time_entries, plus activity, task, and entry status. Provide either startDate+endDate or a period; defaults to the current week.")]
+    [McpServerTool(Name = "export_time_entries", ReadOnly = true), Description("Export time entries as a CSV file. Returns the file as an embedded resource (downloadable by the client) plus a short text summary. Filters mirror list_time_entries, plus activity, task, and entry status. Provide startDate and/or endDate, or a period (explicit dates take precedence); defaults to the current week.")]
     [Authorize(Policy = HQAuthorizationPolicies.Staff)]
     public async Task<IEnumerable<ContentBlock>> ExportTimeEntries(
         ClaimsPrincipal? user,
         [Description("Start date in yyyy-MM-dd format.")] DateOnly? startDate = null,
         [Description("End date in yyyy-MM-dd format.")] DateOnly? endDate = null,
-        [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used when startDate/endDate are not both given.")] string? period = null,
+        [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used only when neither startDate nor endDate is given.")] string? period = null,
         [Description("Optional staff id to restrict to one person.")] Guid? staffId = null,
         [Description("Optional client id to restrict to one client.")] Guid? clientId = null,
         [Description("Optional project id to restrict to one project.")] Guid? projectId = null,
@@ -43,16 +43,23 @@ public class ExportTools
     {
         var parsedPeriod = McpToolSupport.ParsePeriod(period);
 
-        // ExportTimesV1 with no period and no range exports every time
-        // entry ever recorded, so fall back to the current week.
-        if (!parsedPeriod.HasValue && !(startDate.HasValue && endDate.HasValue))
+        // Explicit dates take precedence over period: ExportTimesV1 (via
+        // GetTimesV1) overwrites StartDate/EndDate whenever Period is set.
+        // A single bound is honored as an open-ended range. With neither
+        // dates nor a period the export would include every time entry ever
+        // recorded, so default to the current week.
+        if (startDate.HasValue || endDate.HasValue)
         {
-            parsedPeriod = Abstractions.Enumerations.Period.Week;
-        }
+            if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            {
+                throw new McpException("startDate must be on or before endDate.");
+            }
 
-        if (startDate.HasValue && endDate.HasValue && startDate.Value > endDate.Value)
+            parsedPeriod = null;
+        }
+        else
         {
-            throw new McpException("startDate must be on or before endDate.");
+            parsedPeriod ??= Abstractions.Enumerations.Period.Week;
         }
 
         Abstractions.Enumerations.TimeStatus? parsedStatus = null;
@@ -85,6 +92,7 @@ public class ExportTools
             SortDirection = Abstractions.Enumerations.SortDirection.Desc
         }, ct));
 
+        using var source = response.File;
         using var copy = new MemoryStream();
         await response.File.CopyToAsync(copy, ct);
         var bytes = copy.ToArray();
