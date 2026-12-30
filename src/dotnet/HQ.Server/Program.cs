@@ -245,25 +245,29 @@ builder.Services.AddAuthorization(options =>
 });
 
 builder.Services.AddOpenIdConnectAccessTokenManagement();
-builder.Services.AddMcpServer()
-    .WithHttpTransport()
-    // Enables [Authorize] on individual tools: unauthorized tools are
-    // hidden from tools/list and calls return a forbidden error.
-    .AddAuthorizationFilters()
-    .WithRequestFilters(requestFilters =>
-    {
-        requestFilters.AddCallToolFilter(next => async (context, cancellationToken) =>
+
+if (serverOptions.EnableMcp)
+{
+    builder.Services.AddMcpServer()
+        .WithHttpTransport()
+        // Enables [Authorize] on individual tools: unauthorized tools are
+        // hidden from tools/list and calls return a forbidden error.
+        .AddAuthorizationFilters()
+        .WithRequestFilters(requestFilters =>
         {
-            var logger = context.Services?.GetService<ILogger<Program>>();
-            logger?.LogInformation(
-                "MCP tool {Tool} called by user {User} (staff id {StaffId})",
-                context.Params.Name,
-                context.User?.FindFirstValue("preferred_username") ?? context.User?.Identity?.Name ?? "anonymous",
-                context.User?.GetStaffId());
-            return await next(context, cancellationToken);
-        });
-    })
-    .WithToolsFromAssembly();
+            requestFilters.AddCallToolFilter(next => async (context, cancellationToken) =>
+            {
+                var logger = context.Services?.GetService<ILogger<Program>>();
+                logger?.LogInformation(
+                    "MCP tool {Tool} called by user {User} (staff id {StaffId})",
+                    context.Params.Name,
+                    context.User?.FindFirstValue("preferred_username") ?? context.User?.Identity?.Name ?? "anonymous",
+                    context.User?.GetStaffId());
+                return await next(context, cancellationToken);
+            });
+        })
+        .WithToolsFromAssembly();
+}
 
 builder.Services.AddHttpClient<UserServiceV1>(client =>
     {
@@ -347,17 +351,21 @@ app.MapHangfireDashboard("/hangfire", new()
 app.MapGet("/", () => $"HQ {VersionNumber.GetVersionNumber()}").ExcludeFromDescription();
 app.MapGet("/unauthorized", () => "Unauthorized").ExcludeFromDescription();
 
-// RFC 9728 protected-resource metadata for OAuth/MCP clients. Served as
-// minimal endpoints (not MVC controllers) so API versioning and the
-// model-state filter don't reject the well-known path. The catch-all form
-// covers path-suffixed discovery, e.g.
-// /.well-known/oauth-protected-resource/mcp.
-app.MapGet("/.well-known/oauth-protected-resource", (HttpContext context, IConfiguration configuration) =>
-    ProtectedResourceMetadata(context, configuration, resourcePath: null));
-app.MapGet("/.well-known/oauth-protected-resource/{**path}", (HttpContext context, IConfiguration configuration, string? path) =>
-    ProtectedResourceMetadata(context, configuration, resourcePath: path));
 app.MapControllers();
-app.MapMcp("/mcp").RequireAuthorization();
+
+if (serverOptions.EnableMcp)
+{
+    // RFC 9728 protected-resource metadata for OAuth/MCP clients. Served as
+    // minimal endpoints (not MVC controllers) so API versioning and the
+    // model-state filter don't reject the well-known path. The catch-all form
+    // covers path-suffixed discovery, e.g.
+    // /.well-known/oauth-protected-resource/mcp.
+    app.MapGet("/.well-known/oauth-protected-resource", (HttpContext context, IConfiguration configuration) =>
+        ProtectedResourceMetadata(context, configuration, resourcePath: null));
+    app.MapGet("/.well-known/oauth-protected-resource/{**path}", (HttpContext context, IConfiguration configuration, string? path) =>
+        ProtectedResourceMetadata(context, configuration, resourcePath: path));
+    app.MapMcp("/mcp").RequireAuthorization();
+}
 
 var serviceScopeFactory = app.Services.GetRequiredService<IServiceScopeFactory>();
 await using var scope = serviceScopeFactory.CreateAsyncScope();
