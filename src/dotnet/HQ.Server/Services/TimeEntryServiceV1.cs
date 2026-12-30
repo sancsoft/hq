@@ -789,7 +789,8 @@ namespace HQ.Server.Services
                     .ThenBy(t => t.Record.Date)
                     .ThenBy(t => t.Record.StaffName!.ToLower())
                     .ThenBy(t => t.Record.ClientName!.ToLower())
-                    .ThenBy(t => t.Record.ProjectName!.ToLower());
+                    .ThenBy(t => t.Record.ProjectName!.ToLower())
+                    .ThenBy(t => t.Record.Id);
 
                 mapped = sorted.Select(t => t.Record);
             }
@@ -996,6 +997,7 @@ namespace HQ.Server.Services
                 })))
                 .Select(g => ToGroup(request.GroupBy.Select(d => KeyFor(g.First(), d)).ToList(), g))
                 .OrderByDescending(g => g.Hours)
+                .ThenBy(g => string.Join("|", g.Keys.Select(k => k.Name)))
                 .ToList();
 
             return new SummarizeTimeEntriesV1.Response()

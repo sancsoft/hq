@@ -145,16 +145,16 @@ public class SearchTools
         return new ProjectSearchResponse(
             Total: response.Total,
             Records: response.Records.Select(r => new ProjectSearchResult(
-            Id: r.Id,
-            ProjectNumber: r.ProjectNumber,
-            Name: r.Name,
-            ClientId: r.ClientId,
-            ClientName: r.ClientName,
-            ProjectManagerId: r.ProjectManagerId,
-            ProjectManagerName: r.ProjectManagerName,
-            ChargeCode: r.ChargeCode,
-            Status: r.Status,
-            StartDate: r.StartDate,
-            EndDate: r.EndDate)).ToList());
+                Id: r.Id,
+                ProjectNumber: r.ProjectNumber,
+                Name: r.Name,
+                ClientId: r.ClientId,
+                ClientName: r.ClientName,
+                ProjectManagerId: r.ProjectManagerId,
+                ProjectManagerName: r.ProjectManagerName,
+                ChargeCode: r.ChargeCode,
+                Status: r.Status,
+                StartDate: r.StartDate,
+                EndDate: r.EndDate)).ToList());
     }
 }
