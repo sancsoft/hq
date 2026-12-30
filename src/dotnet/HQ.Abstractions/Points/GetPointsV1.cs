@@ -11,6 +11,7 @@ public class GetPointsV1
         public Guid? ProjectId { get; set; }
         public int Sequence { get; set; }
         public bool Completed { get; set; }
+        public bool Over { get; set; }
     }
     public class Request
     {

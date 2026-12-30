@@ -19,6 +19,7 @@ import {
   ReplaySubject,
   combineLatest,
   debounceTime,
+  distinctUntilChanged,
   map,
   skip,
   startWith,
@@ -92,6 +93,7 @@ export class PSRReportComponent implements OnInit, OnDestroy {
   report$ = this.report.valueChanges;
   psrId$: Observable<string>;
   psr$: Observable<GetPSRRecordV1>;
+  canManageProjectStatusReport$: Observable<boolean>;
 
   savedStatus?: string;
 
@@ -186,7 +188,7 @@ export class PSRReportComponent implements OnInit, OnDestroy {
       ),
     );
 
-    const canManageProjectStatusReport$ = combineLatest({
+    this.canManageProjectStatusReport$ = combineLatest({
       userData: oidcSecurityService.userData$.pipe(map((t) => t.userData)),
       psr: this.psr$,
     }).pipe(
@@ -204,7 +206,7 @@ export class PSRReportComponent implements OnInit, OnDestroy {
     );
 
     // Editor options
-    this.editorOptions$ = canManageProjectStatusReport$.pipe(
+    this.editorOptions$ = this.canManageProjectStatusReport$.pipe(
       map((canManageProjectStatusReport) => {
         return {
           theme: 'vs-dark',
@@ -223,7 +225,7 @@ export class PSRReportComponent implements OnInit, OnDestroy {
       } as editor.IStandaloneEditorConstructionOptions),
     );
 
-    const request$ = canManageProjectStatusReport$.pipe(
+    const request$ = this.canManageProjectStatusReport$.pipe(
       filter((canManageProjectStatusReport) => canManageProjectStatusReport),
       switchMap(() =>
         combineLatest({
@@ -264,13 +266,21 @@ export class PSRReportComponent implements OnInit, OnDestroy {
         },
       });
 
-    const colorStatus$ = this.colorStatus.valueChanges;
-    const updateColorStatusRequest$ = combineLatest({
+    combineLatest({
+      canManage: this.canManageProjectStatusReport$,
       projectStatusReportId: this.psrId$,
-      projectColorStatus: colorStatus$,
-    });
-    updateColorStatusRequest$
+      projectColorStatus: this.colorStatus.valueChanges.pipe(
+        debounceTime(500),
+        distinctUntilChanged(),
+        filter((value): value is ProjectColorStatus => value !== null),
+      ),
+    })
       .pipe(
+        filter((t) => t.canManage),
+        map((t) => ({
+          projectStatusReportId: t.projectStatusReportId,
+          projectColorStatus: t.projectColorStatus,
+        })),
         switchMap((request) => {
           return this.hqService.updatePSRColorStatusV1(request);
         }),

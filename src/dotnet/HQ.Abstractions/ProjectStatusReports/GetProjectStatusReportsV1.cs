@@ -119,5 +119,7 @@ public class GetProjectStatusReportsV1
         public bool IsCurrentPsrPeriod { get; set; }
         public ProjectType ProjectType { get; set; }
         public ProjectColorStatus ColorStatus { get; set; }
+        public int AllocatedPoints { get; set; }
+        public decimal UtilizedPoints { get; set; }
     }
 }

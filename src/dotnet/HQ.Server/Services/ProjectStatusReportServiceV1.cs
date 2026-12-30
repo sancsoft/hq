@@ -176,7 +176,7 @@ public class ProjectStatusReportServiceV1
 
     public async Task<Result<UpdateProjectStatusReportColorStatusV1.Response>> UpdateProjectStatusReportColorStatusV1(UpdateProjectStatusReportColorStatusV1.Request request, CancellationToken ct = default)
     {
-        var projectStatusReport = await _context.ProjectStatusReports.Include(t => t.Project).SingleOrDefaultAsync(t => t.Id == request.ProjectStatusReportId);
+        var projectStatusReport = await _context.ProjectStatusReports.Include(t => t.Project).SingleOrDefaultAsync(t => t.Id == request.ProjectStatusReportId, ct);
         if (projectStatusReport == null)
         {
             return Result.Fail("Unable to find project status report.");
@@ -285,6 +285,8 @@ public class ProjectStatusReportServiceV1
                 IsLate = t.Row.SubmittedAt == null,
                 ProjectType = t.Row.Project.Type,
                 ColorStatus = t.Row.ColorStatus,
+                AllocatedPoints = t.Row.Project.ChargeCode != null ? _context.Points.Count(x => x.ChargeCodeId == t.Row.Project.ChargeCode.Id && x.Date >= t.Row.StartDate && x.Date <= t.Row.EndDate) : 0,
+                UtilizedPoints = t.Row.Project.ChargeCode != null ? _context.Times.Where(x => x.ChargeCodeId == t.Row.Project.ChargeCode.Id && x.Date >= t.Row.StartDate && x.Date <= t.Row.EndDate && x.Status != TimeStatus.Unsubmitted).Sum(x => x.HoursApproved ?? x.Hours) / 4m : 0m,
 
                 ThisHours = t.Row.Project.ChargeCode!.Times.Where(x => x.Status != TimeStatus.Unsubmitted && x.Date >= t.Row.StartDate && x.Date <= t.Row.EndDate).Sum(x => x.HoursApproved ?? x.Hours),
                 ThisPendingHours = t.Row.Project.ChargeCode!.Times.Where(x => x.Status != TimeStatus.Unsubmitted && x.Status != TimeStatus.Accepted && x.Status != TimeStatus.Rejected && x.Date >= t.Row.StartDate && x.Date <= t.Row.EndDate).Sum(x => x.HoursApproved ?? x.Hours),
@@ -324,6 +326,8 @@ public class ProjectStatusReportServiceV1
                 IsLate = t.IsLate,
                 ProjectType = t.ProjectType,
                 ColorStatus = t.ColorStatus,
+                AllocatedPoints = t.AllocatedPoints,
+                UtilizedPoints = t.UtilizedPoints,
 
                 ThisHours = t.ThisHours,
                 ThisPendingHours = t.ThisPendingHours,

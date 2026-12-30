@@ -187,16 +187,12 @@ export class SelectInputComponent<T>
       }
     }
 
-    if (this.variant == 'status') {
-      if (click) {
-        this.onBlur();
-      }
-    } else {
-      if (click) {
+    if (click) {
+      if (this.variant !== 'status') {
         this.ignoreFocus = true;
         this.button?.nativeElement?.focus();
-        this.onBlur();
       }
+      this.onBlur();
     }
   }
 

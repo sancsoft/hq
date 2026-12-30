@@ -77,7 +77,7 @@
               round(record.utilizedPoints) < record.allocatedPoints &&
               record.allocatedPoints > 0,
             'bg-green-600':
-              round(record.utilizedPoints) >= record.allocatedPoints &&
+              round(record.utilizedPoints) === record.allocatedPoints &&
               record.allocatedPoints > 0,
             'bg-steel-blue-500':
               round(record.utilizedPoints) > record.allocatedPoints,

@@ -2,7 +2,7 @@ import { ProjectColorStatus } from '../../enums/project-color-status';
 
 export interface updatePSRColorStatusRequestV1 {
   projectStatusReportId: string;
-  projectStatusColor: ProjectColorStatus | null;
+  projectColorStatus: ProjectColorStatus;
 }
 
 export interface UpdatePSRColorStatusResponseV1 {

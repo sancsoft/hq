@@ -6,10 +6,17 @@
   } @else {
     <td
       class="border-b border-black w-4"
-      [title]="point?.completed ? 'Completed' : 'Uncompleted'"
+      [title]="
+        point?.over
+          ? 'Over planned points'
+          : point?.completed
+            ? 'Completed'
+            : 'Uncompleted'
+      "
       [ngClass]="{
-        'bg-green-600': $safeNavigationMigration(point?.completed),
-        'bg-gray-600': !point?.completed,
+        'bg-steel-blue-500': point?.over,
+        'bg-green-600': !point?.over && $safeNavigationMigration(point?.completed),
+        'bg-gray-600': !point?.over && !point?.completed,
       }"
     ></td>
   }

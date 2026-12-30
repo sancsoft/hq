@@ -81,6 +81,8 @@ export interface GetPSRRecordV1 {
   isCurrentPsrPeriod: boolean;
   projectType: ProjectType;
   colorStatus: ProjectColorStatus;
+  allocatedPoints: number;
+  utilizedPoints: number;
 }
 
 export interface GetPSRRecordsV1 {

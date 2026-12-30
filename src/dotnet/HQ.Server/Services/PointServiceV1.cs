@@ -65,6 +65,9 @@ public class PointServiceV1
             ProjectId = t.ChargeCode?.Project?.Id,
         }).OrderBy(t => t.Sequence).ToList();
 
+        // Snapshot before the completion loop consumes 4 hours per point.
+        var actualHoursByChargeCode = timesDictionary.ToDictionary(x => x.Key, x => x.Value);
+
         for (int i = 0; i < 10; i++)
         {
             var sequence = i + 1;
@@ -94,6 +97,18 @@ public class PointServiceV1
                 timesDictionary[point.ChargeCodeId.Value] -= pointTime;
             }
 
+        }
+
+        var plannedCountByChargeCode = _points
+            .Where(p => p.ChargeCodeId.HasValue)
+            .GroupBy(p => p.ChargeCodeId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+        foreach (var point in _points)
+        {
+            if (point.ChargeCodeId.HasValue && actualHoursByChargeCode.TryGetValue(point.ChargeCodeId.Value, out var actualHours))
+            {
+                point.Over = actualHours > pointTime * plannedCountByChargeCode[point.ChargeCodeId.Value];
+            }
         }
 
         var response = new GetPointsV1.Response()
