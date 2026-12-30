@@ -12,6 +12,7 @@ export interface PlanningPoint {
   projectId: string | null;
   sequence: number;
   completed: boolean;
+  over: boolean;
 }
 
 export interface getPointsResponseV1 {

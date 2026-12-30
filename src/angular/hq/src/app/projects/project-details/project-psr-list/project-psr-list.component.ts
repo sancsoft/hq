@@ -19,6 +19,7 @@ import {
 import { SortDirection } from '../../../models/common/sort-direction';
 import { SortIconComponent } from '../../../common/sort-icon/sort-icon.component';
 import { ProjectDetailsSearchService } from '../project-details-search.service';
+import { projectStatusToClass } from '../../../common/functions/project-status-to-class';
 
 @Component({
   selector: 'hq-project-psr-list',
@@ -36,6 +37,7 @@ export class ProjectPsrListComponent {
   loading = new BehaviorSubject<boolean>(true);
   sortColumn = SortColumn;
   sortDirection = SortDirection;
+  projectStatusToClass = projectStatusToClass;
 
   constructor(
     private router: Router,
