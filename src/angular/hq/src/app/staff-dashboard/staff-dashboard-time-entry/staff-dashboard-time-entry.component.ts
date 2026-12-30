@@ -1,4 +1,4 @@
-/* eslint-disable rxjs-angular/prefer-async-pipe */
+/* eslint-disable rxjs-angular-x/prefer-async-pipe */
 import { SelectInputComponent } from './../../core/components/select-input/select-input.component';
 import { SelectInputOptionDirective } from './../../core/directives/select-input-option.directive';
 import {
@@ -13,6 +13,7 @@ import {
   Output,
   SimpleChanges,
   ViewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { GetDashboardTimeV1TimeForDateTimes } from '../../models/staff-dashboard/get-dashboard-time-v1';
 import { StaffDashboardService } from '../service/staff-dashboard.service';
@@ -41,9 +42,9 @@ import { roundToNextQuarter } from '../../common/functions/round-to-next-quarter
 import { chargeCodeToColor } from '../../common/functions/charge-code-to-color';
 import { ModalService } from '../../services/modal.service';
 import { TimeStatus } from '../../enums/time-status';
-import { DateInputComponent } from '../../core/components/date-input/date-input.component';
 import { GetChargeCodeRecordV1 } from '../../models/charge-codes/get-chargecodes-v1';
 import { GetProjectActivityRecordV1 } from '../../models/projects/get-project-activity-v1';
+import { TaskRequirement } from '../../enums/task-requirement';
 
 export interface HQTimeChangeEvent {
   id?: string | null;
@@ -79,14 +80,13 @@ interface Form {
 
 @Component({
   selector: 'tr[hq-staff-dashboard-time-entry]',
-  standalone: true,
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    DateInputComponent,
     SelectInputOptionDirective,
     SelectInputComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './staff-dashboard-time-entry.component.html',
 })
 export class StaffDashboardTimeEntryComponent
@@ -111,6 +111,7 @@ export class StaffDashboardTimeEntryComponent
   class = 'even:bg-gray-850 odd:bg-black-alt';
 
   private destroyed$ = new Subject<void>();
+  private lastTaskRequirement = TaskRequirement.Disabled;
 
   chargeCodeToColor = chargeCodeToColor;
 
@@ -150,18 +151,24 @@ export class StaffDashboardTimeEntryComponent
   projectName$: Observable<string | null | undefined>;
   clientName$: Observable<string | null | undefined>;
   timeStatus = TimeStatus;
+  taskRequirement = TaskRequirement;
   filteredActivities$: Observable<GetProjectActivityRecordV1[]>;
-  requireTask$ = new BehaviorSubject<boolean>(false);
+  requireTask$ = new BehaviorSubject<TaskRequirement>(TaskRequirement.Disabled);
+
   ngOnInit(): void {
     this.staffDashboardService.canEdit$
       .pipe(takeUntil(this.destroyed$))
-      // eslint-disable-next-line rxjs/no-ignored-error
-      .subscribe((canEdit) => {
-        canEdit
-          ? this.form.enable({ emitEvent: false })
-          : this.form.disable({ emitEvent: false });
+      .subscribe({
+        next: (canEdit) => {
+          if (canEdit) {
+            this.form.enable({ emitEvent: false });
+          } else {
+            this.form.disable({ emitEvent: false });
+          }
+          this.applyTaskState();
+        },
+        error: console.error,
       });
-    console.log(this.form);
 
     this.form.controls.chargeCodeId.valueChanges
       .pipe(takeUntil(this.destroyed$))
@@ -170,8 +177,11 @@ export class StaffDashboardTimeEntryComponent
           const chargeCode = this.chargeCodes?.find((t) => t.id === id);
           const maxTimeEntryHours = chargeCode?.maximumTimeEntryHours ?? 4;
           this.setMaximumHours(maxTimeEntryHours);
-          // set requireTask to true if the charge code project requires a task
-          this.requireTask$.next(chargeCode?.requireTask ?? false);
+          this.requireTask$.next(
+            chargeCode
+              ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
+              : TaskRequirement.Disabled,
+          );
           if (chargeCode) {
             this.form.patchValue(
               {
@@ -200,18 +210,14 @@ export class StaffDashboardTimeEntryComponent
       });
 
     this.requireTask$.pipe(takeUntil(this.destroyed$)).subscribe({
-      next: (isRequired) => {
-        const taskControl = this.form.controls.task;
-        if (isRequired) {
-          taskControl.addValidators(Validators.required);
-        } else {
-          taskControl.removeValidators(Validators.required);
-        }
-        taskControl.updateValueAndValidity({ emitEvent: false });
+      next: (requirement) => {
+        this.lastTaskRequirement = requirement;
+        this.applyTaskState();
       },
       error: console.error,
     });
   }
+
   constructor(
     public staffDashboardService: StaffDashboardService,
     private modalService: ModalService,
@@ -304,8 +310,11 @@ export class StaffDashboardTimeEntryComponent
         const maxTimeEntryHours = chargeCode?.maximumTimeEntryHours ?? 4;
         this.setMaximumHours(maxTimeEntryHours);
         // set requireTask to true if the charge code project requires a task
-        this.requireTask$.next(chargeCode?.requireTask ?? false);
-        console.log(chargeCode?.requireTask);
+        this.requireTask$.next(
+          chargeCode
+            ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional)
+            : TaskRequirement.Disabled,
+        );
       }
       if (this.form.value.id) {
         // Force validation to run and highlight invalid fields red
@@ -391,5 +400,30 @@ export class StaffDashboardTimeEntryComponent
       ]);
       this.form.controls.hours.updateValueAndValidity();
     }
+  }
+
+  private applyTaskState(): void {
+    const task = this.form.controls.task;
+    // When the whole form is disabled (e.g. past the staff cut-off date) the task
+    // control must stay disabled too, otherwise enabling it here would make it the
+    // only editable field on the form.
+    if (!this.form.enabled) {
+      task.removeValidators(Validators.required);
+      task.disable({ emitEvent: false });
+      task.updateValueAndValidity({ emitEvent: false });
+      return;
+    }
+    if (this.lastTaskRequirement === TaskRequirement.Required) {
+      task.addValidators(Validators.required);
+      task.enable({ emitEvent: false });
+    } else if (this.lastTaskRequirement === TaskRequirement.Disabled) {
+      task.removeValidators(Validators.required);
+      task.disable({ emitEvent: false });
+    } else {
+      // Optional
+      task.removeValidators(Validators.required);
+      task.enable({ emitEvent: false });
+    }
+    task.updateValueAndValidity({ emitEvent: false });
   }
 }

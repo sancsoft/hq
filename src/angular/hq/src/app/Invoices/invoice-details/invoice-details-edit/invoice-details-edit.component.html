@@ -10,18 +10,26 @@
             @if (invoice$ | async; as invoice) {
               <div class="text-gray-50">
                 {{ invoice?.invoiceNumber }}
+                @if (currentClient$ | async; as client) {
+                  |
+                  <a [routerLink]="['/clients', client.id]" class="underline">{{
+                    client.name
+                  }}</a>
+                }
               </div>
             }
             @if (currentClient$ | async; as client) {
               <div class="text-gray-50">
                 Client Email: {{ client.billingEmail || "None" }}
               </div>
-              <div class="text-gray-50">
-                Official Client Name -
-                <a [routerLink]="['/clients', client.id]" class="underline">{{
-                  client.officialName
-                }}</a>
-              </div>
+              @if (client.officialName) {
+                <div class="text-gray-50">
+                  Official Client Name -
+                  <a [routerLink]="['/clients', client.id]" class="underline">{{
+                    client.officialName
+                  }}</a>
+                </div>
+              }
             }
           </div>
         </div>
@@ -73,7 +81,7 @@
   <div class="overflow-hidden flex-auto">
     <div class="grid gap-0 relative">
       <main
-        class="flex flex-col bg-black-alt overflow-y-auto h-[calc(100dvh-(192px))]"
+        class="flex flex-col bg-black-alt overflow-y-auto h-[calc(100dvh-(192px))] pb-[25px]"
       >
         <div
           class="bg-black-alt border-steel-blue-600 border-t sticky top-0 flex h-[53px] z-50"
@@ -89,16 +97,26 @@
                 class="w-full min-w-[107px] text-center whitespace-nowrap px-3 py-1 font-bold border-b border-gray-100 hover:border-gray-100"
                 >Details</a
               >
-              <a
-                href="#"
-                routerLink="../time"
-                class="w-full min-w-[107px] text-center whitespace-nowrap px-3 py-1 font-bold hover:border-gray-100"
-                >Time</a
-              >
             </div>
             @if ([HQRole.Executive, HQRole.Administrator] | inRole | async) {
               <div class="flex flex-column justify-center items-center">
-                <hq-button (click)="onSubmit()" type="submit">Save</hq-button>
+                <hq-button
+                  (click)="onSubmit()"
+                  type="submit"
+                  [disabled]="
+                    !invoiceFormGroup.dirty || invoiceFormGroup.invalid
+                  "
+                  [ngClass]="{
+                    'text-gray-50 border-gray-500 bg-gray-500':
+                      this.invoiceFormGroup.touched &&
+                      this.invoiceFormGroup.dirty,
+                    '':
+                      !this.invoiceFormGroup.touched &&
+                      !this.invoiceFormGroup.dirty,
+                  }"
+                >
+                  Save
+                </hq-button>
               </div>
             }
           </div>
@@ -108,8 +126,8 @@
           <div class="grid 2xl:grid-cols-[1fr_594px] flex-1">
             <div class="p-5 pr-0">
               <div class="grid gap-[20px]">
-                @if (this.apiErrors) {
-                  @for (error of this.apiErrors; track $index) {
+                @if (apiErrors) {
+                  @for (error of apiErrors; track $index) {
                     <div
                       class="text-red-700 text-xs leading-normal inline-block"
                     >
@@ -119,6 +137,25 @@
                 }
 
                 <!-- row grid -->
+                <div
+                  class="grid gap-[20px] grid-flow-col auto-cols-[minmax(77px,395px)] pr-5"
+                >
+                  <!-- column -->
+                  <div>
+                    <hq-text-input
+                      type="text"
+                      formControlName="invoiceNumber"
+                      label="Invoice"
+                      variant="secondary"
+                      placeholder="Invoice"
+                    >
+                      <ng-template hqValidationError="required">
+                        Invoice is required.
+                      </ng-template>
+                    </hq-text-input>
+                  </div>
+                </div>
+
                 <div
                   class="grid gap-[20px] grid-flow-col auto-cols-[minmax(77px,395px)] pr-5"
                 >
@@ -141,76 +178,9 @@
                     </hq-select-input>
                   </div>
                 </div>
-
-                <div
-                  class="grid gap-[20px] grid-flow-col auto-cols-[minmax(77px,395px)] pr-5"
-                >
-                  <!-- column -->
-                  <div>
-                    <hq-text-input
-                      type="text"
-                      formControlName="invoiceNumber"
-                      label="Invoice Number"
-                      variant="secondary"
-                      placeholder="Invoice Number"
-                    >
-                      <ng-template hqValidationError="required">
-                        Invoice Number is required.
-                      </ng-template>
-                    </hq-text-input>
-                  </div>
-                </div>
-
-                <div
-                  class="grid gap-[20px] grid-flow-col auto-cols-[minmax(77px,395px)] pr-5"
-                >
-                  <!-- column -->
-                  <div>
-                    <hq-date-input
-                      formControlName="date"
-                      label="Date"
-                      variant="secondary"
-                    >
-                      <ng-template hqValidationError="required">
-                        Date is required.
-                      </ng-template>
-                    </hq-date-input>
-                  </div>
-                </div>
-
-                <div
-                  class="grid gap-[20px] grid-flow-col auto-cols-[minmax(77px,395px)] pr-5"
-                >
-                  <!-- column -->
-                  <div>
-                    <hq-text-input
-                      type="number"
-                      formControlName="total"
-                      label="Total"
-                      variant="secondary"
-                      placeholder="Total"
-                    >
-                    </hq-text-input>
-                  </div>
-                </div>
-                <div
-                  class="grid gap-[20px] grid-flow-col auto-cols-[minmax(77px,395px)] pr-5"
-                >
-                  <!-- column -->
-                  <div>
-                    <hq-text-input
-                      type="number"
-                      formControlName="totalApprovedHours"
-                      label="Total Approved Hours"
-                      variant="secondary"
-                      placeholder="Total Approved Hours"
-                    >
-                    </hq-text-input>
-                  </div>
-                </div>
               </div>
               <div class="border-b border-black pt-14 pb-1 mb-3 font-bold">
-                Included Chargecodes
+                Included Charge Codes
               </div>
               @if (invoice$ | async; as invoice) {
                 @if (invoice.chargeCodes.length > 0) {

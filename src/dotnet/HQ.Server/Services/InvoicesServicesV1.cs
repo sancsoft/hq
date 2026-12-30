@@ -81,22 +81,37 @@ namespace HQ.Server.Invoices
                 ClientName = t.Client.Name,
                 Date = t.Date,
                 InvoiceNumber = t.InvoiceNumber,
-                Total = t.Total,
-                TotalApprovedHours = t.TotalApprovedHours
+                CreatedAt = t.CreatedAt,
+                Total = _context.Times.Where(x => x.InvoiceId == t.Id).Select(x => x.HoursApproved ?? x.Hours).Sum(),
+                TotalApprovedHours = _context.Times.Where(x => x.InvoiceId == t.Id && x.HoursApproved.HasValue && x.Status == TimeStatus.Accepted).Select(x => x.HoursApproved!.Value).Sum(),
+                InvoicedHours = _context.Times.Where(x => x.InvoiceId == t.Id).Select(x => x.HoursInvoiced ?? 0).Sum()
             });
 
-            var sortMap = new Dictionary<GetInvoicesV1.SortColumn, string>() {
-                { Abstractions.Invoices.GetInvoicesV1.SortColumn.ClientName, "ClientName" },
-                { Abstractions.Invoices.GetInvoicesV1.SortColumn.Total, "Total" },
-                { Abstractions.Invoices.GetInvoicesV1.SortColumn.TotalApprovedHours, "TotalApprovedHours" },
-                { Abstractions.Invoices.GetInvoicesV1.SortColumn.Date, "Date" },
-                { Abstractions.Invoices.GetInvoicesV1.SortColumn.InvoiceNumber, "InvoiceNumber" }
-            };
-            var sortProperty = sortMap[request.SortBy];
-
-            mapped = request.SortDirection == Abstractions.Enumerations.SortDirection.Asc ?
-                mapped.OrderBy(t => EF.Property<object>(t, sortProperty)) :
-                mapped.OrderByDescending(t => EF.Property<object>(t, sortProperty));
+            mapped = (request.SortDirection == Abstractions.Enumerations.SortDirection.Asc
+                ? request.SortBy switch
+                {
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.ClientName => mapped.OrderBy(t => t.ClientName.ToLower()),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.InvoiceNumber => mapped.OrderBy(t => t.InvoiceNumber!.ToLower()),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.Total => mapped.OrderBy(t => t.Total),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.TotalApprovedHours => mapped.OrderBy(t => t.TotalApprovedHours),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.InvoicedHours => mapped.OrderBy(t => t.InvoicedHours),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.Date => mapped.OrderBy(t => t.Date),
+                    _ => mapped.OrderByDescending(t => t.CreatedAt),
+                }
+                : request.SortBy switch
+                {
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.ClientName => mapped.OrderByDescending(t => t.ClientName.ToLower()),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.InvoiceNumber => mapped.OrderByDescending(t => t.InvoiceNumber!.ToLower()),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.Total => mapped.OrderByDescending(t => t.Total),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.TotalApprovedHours => mapped.OrderByDescending(t => t.TotalApprovedHours),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.InvoicedHours => mapped.OrderByDescending(t => t.InvoicedHours),
+                    Abstractions.Invoices.GetInvoicesV1.SortColumn.Date => mapped.OrderByDescending(t => t.Date),
+                    _ => mapped.OrderByDescending(t => t.CreatedAt),
+                })
+                // Secondary sorts so ties on the primary sort have a deterministic order
+                .ThenBy(t => t.ClientName.ToLower())
+                .ThenByDescending(t => t.CreatedAt)
+                .ThenBy(t => t.InvoiceNumber);
 
             if (request.Skip.HasValue)
             {
@@ -174,7 +189,8 @@ namespace HQ.Server.Invoices
                         ProjectId = t.ProjectId,
                         QuoteId = t.QuoteId,
                     })
-                    .Distinct()
+                    .GroupBy(c => c.Id)
+                    .Select(g => g.First())
                     .ToList();
 
                 response.TotalHours = totalHours;

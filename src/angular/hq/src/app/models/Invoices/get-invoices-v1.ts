@@ -6,7 +6,7 @@ import { SortDirection } from '../common/sort-direction';
 export interface GetInvoicesRequestV1 extends PagedRequestV1 {
   search?: string | null;
   id?: string;
-  clientId?: string;
+  clientId?: string | null;
   sortBy: SortColumn;
   sortDirection: SortDirection;
   period?: Period | null;
@@ -20,6 +20,7 @@ export enum SortColumn {
   Total = 3,
   TotalApprovedHours = 4,
   Date = 5,
+  InvoicedHours = 6,
 }
 
 export interface GetInvoicesRecordV1 {
@@ -30,6 +31,7 @@ export interface GetInvoicesRecordV1 {
   invoiceNumber: string;
   total: number;
   totalApprovedHours: number;
+  invoicedHours: number;
 }
 
 export interface GetInvoicesRecordsV1 {
@@ -37,5 +39,4 @@ export interface GetInvoicesRecordsV1 {
   total: number | null;
 }
 
-export interface GetInvoicesResponseV1
-  extends PagedResponseV1<GetInvoicesRecordV1> {}
+export interface GetInvoicesResponseV1 extends PagedResponseV1<GetInvoicesRecordV1> {}

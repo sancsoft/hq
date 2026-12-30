@@ -1,11 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, OnDestroy } from '@angular/core';
 import {
-  ActivatedRoute,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-} from '@angular/router';
+  Component,
+  OnInit,
+  OnDestroy,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   Observable,
   Subject,
@@ -43,6 +43,7 @@ import {
 import { HQService } from '../../../services/hq.service';
 import { GetProjectRecordV1 } from '../../../models/projects/get-project-v1';
 import { ProjectDetailsService } from '../project-details.service';
+import { TaskRequirement } from '../../../enums/task-requirement';
 
 interface Form {
   clientId: FormControl<string | null>;
@@ -60,19 +61,13 @@ interface Form {
   totalHours: FormControl<number | null>;
   projectNumber: FormControl<number | null>;
   timeEntryMaxHours: FormControl<number | null>;
-  requireTask: FormControl<boolean | null>;
+  taskRequirement: FormControl<TaskRequirement | null>;
 }
 
 @Component({
   selector: 'hq-project-edit',
-  standalone: true,
-  imports: [
-    CommonModule,
-    RouterLink,
-    RouterLinkActive,
-    CoreModule,
-    ReactiveFormsModule,
-  ],
+  imports: [CommonModule, CoreModule, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './project-edit.component.html',
 })
 export class ProjectEditComponent implements OnInit, OnDestroy {
@@ -110,7 +105,9 @@ export class ProjectEditComponent implements OnInit, OnDestroy {
       billable: new FormControl(true, { nonNullable: true }),
       bookingHours: new FormControl(null, [Validators.required]),
       projectNumber: new FormControl(null),
-      requireTask: new FormControl(false, { nonNullable: true }),
+      taskRequirement: new FormControl(TaskRequirement.Optional, {
+        nonNullable: true,
+      }),
     },
     { validators: this.dateRangeValidator },
   );
@@ -159,7 +156,7 @@ export class ProjectEditComponent implements OnInit, OnDestroy {
 
     projectType$
       .pipe(takeUntil(this.destroy))
-      // eslint-disable-next-line rxjs-angular/prefer-async-pipe
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
       .subscribe({
         next: (type) => {
           switch (type) {
@@ -211,7 +208,7 @@ export class ProjectEditComponent implements OnInit, OnDestroy {
       billable: project.billable,
       bookingHours: project.projectBookingHours,
       projectNumber: project.projectNumber,
-      requireTask: project.requireTask,
+      taskRequirement: project.taskRequirement,
     });
 
     this.form.controls.quoteId.disable();
@@ -248,10 +245,8 @@ export class ProjectEditComponent implements OnInit, OnDestroy {
         );
       }
     } catch (err) {
-      console.log(err);
       if (err instanceof APIError) {
         this.apiErrors = err.errors;
-        console.log(this.apiErrors);
       } else {
         this.apiErrors = ['An unexpected error has occurred.'];
       }

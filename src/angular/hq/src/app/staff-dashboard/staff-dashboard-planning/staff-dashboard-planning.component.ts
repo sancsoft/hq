@@ -1,7 +1,6 @@
 import {
   CdkDropList,
   CdkDrag,
-  CdkDragPlaceholder,
   CdkDragDrop,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
@@ -13,6 +12,7 @@ import {
   OnInit,
   QueryList,
   ViewChildren,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
   FormControl,
@@ -21,14 +21,8 @@ import {
   Validators,
 } from '@angular/forms';
 import { MonacoEditorModule } from 'ngx-monaco-editor-v2';
-import { HQMarkdownComponent } from '../../common/markdown/markdown.component';
 import { ButtonComponent } from '../../core/components/button/button.component';
-import { PanelComponent } from '../../core/components/panel/panel.component';
-import { StatDisplayComponent } from '../../core/components/stat-display/stat-display.component';
-import { StaffDashboardDateRangeComponent } from '../staff-dashboard-date-range/staff-dashboard-date-range.component';
 import { StaffDashboardPlanningPointComponent } from '../staff-dashboard-planning-point/staff-dashboard-planning-point.component';
-import { StaffDashboardSearchFilterComponent } from '../staff-dashboard-search-filter/staff-dashboard-search-filter.component';
-import { StaffDashboardTimeEntryComponent } from '../staff-dashboard-time-entry/staff-dashboard-time-entry.component';
 import {
   BehaviorSubject,
   catchError,
@@ -39,7 +33,6 @@ import {
   of,
   ReplaySubject,
   shareReplay,
-  skip,
   startWith,
   Subject,
   switchMap,
@@ -57,27 +50,20 @@ import { ModalService } from '../../services/modal.service';
 import { ToastService } from '../../services/toast.service';
 import { StaffDashboardService } from '../service/staff-dashboard.service';
 import { GetPlanRequestV1 } from '../../models/Plan/get-plan-v1';
+import { APIError } from '../../errors/apierror';
 
 @Component({
   selector: 'hq-staff-dashboard-planning',
-  standalone: true,
   imports: [
     CommonModule,
     ReactiveFormsModule,
-    StaffDashboardTimeEntryComponent,
-    StaffDashboardSearchFilterComponent,
-    StaffDashboardDateRangeComponent,
-    StatDisplayComponent,
-    PanelComponent,
+    StaffDashboardPlanningPointComponent,
     MonacoEditorModule,
-    HQMarkdownComponent,
     CdkDropList,
     CdkDrag,
-    CdkDragPlaceholder,
-    StaffDashboardPlanningPointComponent,
     ButtonComponent,
-    StaffDashboardPlanningComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './staff-dashboard-planning.component.html',
 })
 export class StaffDashboardPlanningComponent implements OnInit, OnDestroy {
@@ -120,7 +106,7 @@ export class StaffDashboardPlanningComponent implements OnInit, OnDestroy {
 
     this.staffDashboardService.refresh$
       .pipe(takeUntil(this.destroyed$))
-      // eslint-disable-next-line rxjs-angular/prefer-async-pipe,
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe,
       .subscribe({
         next: () => {
           this.planningPointsRequestTrigger$.next();
@@ -144,26 +130,11 @@ export class StaffDashboardPlanningComponent implements OnInit, OnDestroy {
       }),
     );
 
-    // eslint-disable-next-line rxjs-angular/prefer-async-pipe
+    // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
     this.planningPoints$.pipe(takeUntil(this.destroyed$)).subscribe({
       next: (response) => {
         if (response) {
           this.points = response.points;
-        }
-      },
-      error: console.error,
-    });
-
-    // eslint-disable-next-line rxjs-angular/prefer-async-pipe
-    this.editPlanButton$.pipe(skip(1), takeUntil(this.destroyed$)).subscribe({
-      next: (val) => {
-        if (val == false) {
-          // means save plan triggered
-          try {
-            void this.upsertPoints();
-          } catch (error) {
-            console.error('Error upserting planning points:', error);
-          }
         }
       },
       error: console.error,
@@ -203,7 +174,7 @@ export class StaffDashboardPlanningComponent implements OnInit, OnDestroy {
     });
   }
 
-  async upsertPoints() {
+  async upsertPoints(): Promise<boolean> {
     try {
       const date = this.staffDashboardService.planningPointdateForm.value;
       const staffId = await firstValueFrom(this.staffDashboardService.staffId$);
@@ -226,8 +197,17 @@ export class StaffDashboardPlanningComponent implements OnInit, OnDestroy {
 
       // Trigger the refresh of planning points
       this.planningPointsRequestTrigger$.next();
+      this.editPlanButtonSubject.next(false);
+      return true;
     } catch (error) {
       console.error('Error upserting planning points:', error);
+      if (error instanceof APIError) {
+        this.toastService.show('Error', error.errors.join('\n'));
+      } else {
+        this.toastService.show('Error', 'An unexpected error has occurred.');
+      }
+      this.editPlanButtonSubject.next(true);
+      return false;
     }
   }
 
@@ -248,6 +228,10 @@ export class StaffDashboardPlanningComponent implements OnInit, OnDestroy {
     }
   }
   toggleButtonValue() {
-    this.editPlanButtonSubject.next(!this.editPlanButtonSubject.value);
+    if (this.editPlanButtonSubject.value) {
+      void this.upsertPoints();
+    } else {
+      this.editPlanButtonSubject.next(true);
+    }
   }
 }

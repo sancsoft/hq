@@ -31,7 +31,7 @@ namespace HQ.CLI.Commands.Staff
             _hqService = hqService;
         }
 
-        protected override async Task<int> ExecuteAsync(CommandContext context, ImportStaffSettings settings, CancellationToken cancellationToken = default)
+        public override async Task<int> ExecuteAsync(CommandContext context, ImportStaffSettings settings, CancellationToken cancellationToken = default)
         {
             using var stream = settings.File.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 

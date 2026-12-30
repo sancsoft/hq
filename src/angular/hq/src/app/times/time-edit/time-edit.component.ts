@@ -1,6 +1,11 @@
 import { skip, startWith } from 'rxjs';
-/* eslint-disable rxjs-angular/prefer-async-pipe */
-import { Component, OnDestroy, OnInit } from '@angular/core';
+/* eslint-disable rxjs-angular-x/prefer-async-pipe */
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import {
   FormGroup,
   FormControl,
@@ -23,11 +28,13 @@ import {
   combineLatest,
   takeUntil,
 } from 'rxjs';
+import { enumToArray } from '../../core/functions/enum-to-array';
 import { APIError } from '../../errors/apierror';
 import {
   Activity,
   GetChargeCodeRecordV1,
 } from '../../models/charge-codes/get-chargecodes-v1';
+import { TimeStatus } from '../../enums/time-status';
 import { HQService } from '../../services/hq.service';
 import { CommonModule } from '@angular/common';
 import { ErrorDisplayComponent } from '../../errors/error-display/error-display.component';
@@ -39,6 +46,7 @@ import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { roundToNextQuarter } from '../../common/functions/round-to-next-quarter';
 import { ChargeCodeActivity } from '../../enums/charge-code-activity';
 import { CoreModule } from '../../core/core.module';
+import { TaskRequirement } from '../../enums/task-requirement';
 
 interface Form {
   ProjectId: FormControl<string | null>;
@@ -49,11 +57,11 @@ interface Form {
   Date: FormControl<Date | null>;
   Task: FormControl<string | null>;
   Notes: FormControl<string | null>;
+  Status: FormControl<TimeStatus | null>;
 }
 
 @Component({
   selector: 'hq-time-edit',
-  standalone: true,
   imports: [
     CommonModule,
     FormsModule,
@@ -63,7 +71,7 @@ interface Form {
     RouterLinkActive,
     CoreModule,
   ],
-
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './time-edit.component.html',
 })
 export class TimeEditComponent implements OnInit, OnDestroy {
@@ -79,10 +87,15 @@ export class TimeEditComponent implements OnInit, OnDestroy {
   showProjects$ = new BehaviorSubject<boolean | null>(null);
   showQuotes$ = new BehaviorSubject<boolean | null>(null);
   showServices$ = new BehaviorSubject<boolean | null>(null);
-  requireTask$ = new BehaviorSubject<boolean>(false);
+  requireTask$ = new BehaviorSubject<TaskRequirement>(TaskRequirement.Disabled);
 
   activities$: Observable<Activity[] | null>;
+  public timeStatusValues = enumToArray(TimeStatus);
+
   private destroyed$ = new Subject<void>();
+  private lastTaskRequirement = TaskRequirement.Disabled;
+
+  taskRequirement = TaskRequirement;
 
   form = new FormGroup<Form>({
     ProjectId: new FormControl<string | null>(null, {
@@ -112,7 +125,11 @@ export class TimeEditComponent implements OnInit, OnDestroy {
     Notes: new FormControl<string | null>(null, {
       validators: [Validators.required],
     }),
+    Status: new FormControl<TimeStatus | null>(null, {
+      validators: [Validators.required],
+    }),
   });
+
   async ngOnInit() {
     this.timeId =
       (await (
@@ -120,6 +137,7 @@ export class TimeEditComponent implements OnInit, OnDestroy {
       ).get('timeId')) ?? undefined;
     await this.getTime();
   }
+
   ngOnDestroy() {
     this.destroyed$.next();
     this.destroyed$.complete();
@@ -164,17 +182,13 @@ export class TimeEditComponent implements OnInit, OnDestroy {
     chargeCodeSelection$.pipe(takeUntil(this.destroyed$)).subscribe({
       next: ([chargeCodes, code]) => {
         const chargeCode = chargeCodes.find((t) => t.code === code);
-        const mustTask = chargeCode?.requireTask ?? false;
-        this.requireTask$.next(mustTask);
-
-        const taskCtrl = this.form.controls.Task;
-        if (mustTask) {
-          taskCtrl.addValidators(Validators.required);
-        } else {
-          taskCtrl.clearValidators();
-        }
-        taskCtrl.updateValueAndValidity({ emitEvent: false });
+        this.requireTask$.next(
+          chargeCode
+            ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
+            : TaskRequirement.Disabled,
+        );
       },
+      error: console.error,
     });
 
     this.activities$ = combineLatest([
@@ -189,6 +203,7 @@ export class TimeEditComponent implements OnInit, OnDestroy {
     );
     this.activities$.pipe(skip(1), takeUntil(this.destroyed$)).subscribe({
       next: () => {
+        this.form.controls.ActivityId.removeValidators(Validators.required);
         this.form.controls.ActivityId.reset();
         this.form.controls.Task.reset();
       },
@@ -204,22 +219,28 @@ export class TimeEditComponent implements OnInit, OnDestroy {
       },
       error: console.error,
     });
+
+    this.requireTask$.pipe(takeUntil(this.destroyed$)).subscribe({
+      next: (requirement) => {
+        this.lastTaskRequirement = requirement;
+        this.applyTaskState();
+      },
+      error: console.error,
+    });
   }
 
   async submit() {
     this.form.markAllAsTouched();
-    console.log(this.form.value);
     if (this.form.invalid) {
       this.apiErrors = [];
       this.apiErrors = ['Invlid Form Error'];
       return;
     }
-    console.log('Form is valid');
 
     try {
       const request = this.form.value;
       await firstValueFrom(
-        this.hqService.upsertTimeV1({ ...request, id: this.timeId }),
+        this.hqService.adminUpsertTimeV1({ ...request, id: this.timeId }),
       );
       await this.router.navigate(['../../'], { relativeTo: this.route });
     } catch (err) {
@@ -249,6 +270,7 @@ export class TimeEditComponent implements OnInit, OnDestroy {
         Task: time.task,
         ActivityId: time.activityId,
         ChargeCode: time.chargeCode,
+        Status: time.status,
       });
     } catch (err) {
       if (err instanceof APIError) {
@@ -257,5 +279,21 @@ export class TimeEditComponent implements OnInit, OnDestroy {
         this.apiErrors = ['An unexpected error has occurred.'];
       }
     }
+  }
+
+  private applyTaskState(): void {
+    const task = this.form.controls.Task;
+    if (this.lastTaskRequirement === TaskRequirement.Required) {
+      task.addValidators(Validators.required);
+      task.enable({ emitEvent: false });
+    } else if (this.lastTaskRequirement === TaskRequirement.Disabled) {
+      task.removeValidators(Validators.required);
+      task.disable({ emitEvent: false });
+    } else {
+      // Optional
+      task.removeValidators(Validators.required);
+      task.enable({ emitEvent: false });
+    }
+    task.updateValueAndValidity({ emitEvent: false });
   }
 }

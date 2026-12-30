@@ -1,11 +1,9 @@
-import { Component, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import {
-  AbstractControl,
   FormControl,
   FormGroup,
   FormsModule,
   ReactiveFormsModule,
-  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -22,19 +20,16 @@ import { CoreModule } from '../../../core/core.module';
 import { GetChargeCodeRecordV1 } from '../../../models/charge-codes/get-chargecodes-v1';
 import { InvoiceDetaisService } from '../../service/invoice-details.service';
 import { GetInvoiceDetailsRecordV1 } from '../../../models/Invoices/get-invoice-details-v1';
-import { ModalService } from '../../../services/modal.service';
+import { ToastService } from '../../../services/toast.service';
 
 interface invoiceFormGroup {
   clientId: FormControl<string | null>;
-  date: FormControl<string | null>;
   invoiceNumber: FormControl<string | null>;
-  total: FormControl<number | null>;
-  totalApprovedHours: FormControl<number | null>;
+  date: FormControl<string | null>;
 }
 
 @Component({
   selector: 'hq-invoice-details-edit',
-  standalone: true,
   imports: [
     RouterLink,
     CommonModule,
@@ -45,6 +40,7 @@ interface invoiceFormGroup {
     CoreModule,
     InRolePipe,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './invoice-details-edit.component.html',
 })
 export class InvoiceDetailsEditComponent implements OnDestroy {
@@ -53,16 +49,11 @@ export class InvoiceDetailsEditComponent implements OnDestroy {
 
   apiErrors: string[] = [];
 
-  invoiceFormGroup = new FormGroup<invoiceFormGroup>(
-    {
-      clientId: new FormControl(null, [Validators.required]),
-      date: new FormControl<string | null>(null, [Validators.required]),
-      invoiceNumber: new FormControl(null),
-      total: new FormControl(null, [Validators.required]),
-      totalApprovedHours: new FormControl(null, [Validators.required]),
-    },
-    { validators: this.dateRangeValidator },
-  );
+  invoiceFormGroup = new FormGroup<invoiceFormGroup>({
+    clientId: new FormControl(null, [Validators.required]),
+    invoiceNumber: new FormControl(null, [Validators.required]),
+    date: new FormControl<string | null>(null),
+  });
 
   clients$: Observable<GetClientRecordV1[]>;
   currentClient$: Observable<GetClientRecordV1>;
@@ -76,7 +67,7 @@ export class InvoiceDetailsEditComponent implements OnDestroy {
     private router: Router,
     private route: ActivatedRoute,
     private invoiceDetailsService: InvoiceDetaisService,
-    private modalService: ModalService,
+    private toastService: ToastService,
   ) {
     this.invoice$ = this.invoiceDetailsService.invoice$.pipe(
       map((i) => {
@@ -110,15 +101,17 @@ export class InvoiceDetailsEditComponent implements OnDestroy {
       if (this.invoiceFormGroup.valid) {
         const request = {
           id: this.invoiceId,
-          date: this.invoiceFormGroup.value.date,
           invoiceNumber: this.invoiceFormGroup.value.invoiceNumber,
-          total: this.invoiceFormGroup.value.total,
-          totalApprovedHours: this.invoiceFormGroup.value.totalApprovedHours,
+          date: this.invoiceFormGroup.value.date,
         };
 
         if (this.invoiceFormGroup.touched && this.invoiceFormGroup.dirty) {
           await firstValueFrom(this.hqService.updateInvoiceV1(request));
           this.invoiceDetailsService.invoiceRefresh();
+          this.invoiceFormGroup.reset();
+          this.invoiceFormGroup.markAsPristine();
+          this.apiErrors = [];
+          this.toastService.show('Updated', 'Invoice has been updated');
         }
       } else {
         this.apiErrors.length = 0;
@@ -127,48 +120,11 @@ export class InvoiceDetailsEditComponent implements OnDestroy {
         );
       }
     } catch (err) {
-      console.log(err);
       if (err instanceof APIError) {
         this.apiErrors = err.errors;
-        console.log(this.apiErrors);
       } else {
         this.apiErrors = ['An unexpected error has occurred.'];
       }
-    }
-  }
-
-  dateRangeValidator(group: AbstractControl): ValidationErrors | null {
-    const startDate = group.get('startDate')?.value;
-    const endDate = group.get('endDate')?.value;
-    return startDate && endDate && startDate > endDate
-      ? { invalidDateRange: true }
-      : null;
-  }
-
-  async save() {
-    console.log(' Save hit');
-    if (this.invoiceFormGroup.valid && this.invoiceFormGroup.dirty) {
-      // this.hqInvoiceTimeChange.emit(this.invoiceFormGroup.value);
-      this.invoiceFormGroup.reset();
-      this.invoiceFormGroup.markAsPristine();
-      // if (!this.invoiceFormGroup.value.id) {
-      //   this.hoursInput?.nativeElement?.focus();
-      // }
-    }
-  }
-
-  async chooseDate() {
-    const newDate = await firstValueFrom(
-      this.modalService.chooseDate(
-        'Change Date',
-        'Choose a date for a new time entry to be created on.',
-        this.invoiceFormGroup.controls.date.value ?? '',
-      ),
-    );
-    if (newDate) {
-      this.invoiceFormGroup.patchValue({ date: newDate });
-      this.invoiceFormGroup.markAsDirty();
-      await this.save();
     }
   }
 }

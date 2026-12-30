@@ -2,7 +2,6 @@
 using System.Globalization;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -96,20 +95,25 @@ public class ClientServiceV1
 
         var total = await records.CountAsync(ct);
 
-        var sortMap = new Dictionary<GetClientsV1.SortColumn, string>()
-        {
-            { Abstractions.Clients.GetClientsV1.SortColumn.CreatedAt, "CreatedAt" },
-            { Abstractions.Clients.GetClientsV1.SortColumn.Name, "Name" },
-            { Abstractions.Clients.GetClientsV1.SortColumn.HourlyRate, "HourlyRate" },
-            { Abstractions.Clients.GetClientsV1.SortColumn.BillingEmail, "BillingEmail" },
-            { Abstractions.Clients.GetClientsV1.SortColumn.OfficialName, "OfficialName" },
-        };
-
-        var sortProperty = sortMap[request.SortBy];
-
-        records = request.SortDirection == SortDirection.Asc ?
-            records.OrderBy(t => EF.Property<object>(t, sortProperty)) :
-            records.OrderByDescending(t => EF.Property<object>(t, sortProperty));
+        records = request.SortDirection == SortDirection.Asc
+            ? request.SortBy switch
+            {
+                Abstractions.Clients.GetClientsV1.SortColumn.CreatedAt => records.OrderBy(t => t.CreatedAt),
+                Abstractions.Clients.GetClientsV1.SortColumn.Name => records.OrderBy(t => t.Name.ToLower()),
+                Abstractions.Clients.GetClientsV1.SortColumn.HourlyRate => records.OrderBy(t => t.HourlyRate),
+                Abstractions.Clients.GetClientsV1.SortColumn.BillingEmail => records.OrderBy(t => t.BillingEmail!.ToLower()),
+                Abstractions.Clients.GetClientsV1.SortColumn.OfficialName => records.OrderBy(t => t.OfficialName!.ToLower()),
+                _ => records,
+            }
+            : request.SortBy switch
+            {
+                Abstractions.Clients.GetClientsV1.SortColumn.CreatedAt => records.OrderByDescending(t => t.CreatedAt),
+                Abstractions.Clients.GetClientsV1.SortColumn.Name => records.OrderByDescending(t => t.Name.ToLower()),
+                Abstractions.Clients.GetClientsV1.SortColumn.HourlyRate => records.OrderByDescending(t => t.HourlyRate),
+                Abstractions.Clients.GetClientsV1.SortColumn.BillingEmail => records.OrderByDescending(t => t.BillingEmail!.ToLower()),
+                Abstractions.Clients.GetClientsV1.SortColumn.OfficialName => records.OrderByDescending(t => t.OfficialName!.ToLower()),
+                _ => records,
+            };
 
         if (request.Skip.HasValue)
         {
@@ -141,17 +145,16 @@ public class ClientServiceV1
 
     public async Task<Result<ImportClientsV1.Response>> ImportClientsV1(ImportClientsV1.Request request, CancellationToken ct = default)
     {
-        var conf = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var options = new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim,
-            MissingFieldFound = null,
-            HeaderValidated = null
+            FormatProvider = CultureInfo.InvariantCulture,
+            HasHeader = true,
+            TrimWhitespace = true,
         };
 
         await using var transaction = await _context.Database.BeginTransactionAsync(ct);
         using var reader = new StreamReader(request.File);
-        using var csv = new CsvReader(reader, conf);
+        using var csv = CsvReader.Create(reader, options, leaveOpen: false);
 
         var allClients = await _context.Clients.ToListAsync(ct);
         var clientsById = allClients.ToDictionary(t => t.Id);

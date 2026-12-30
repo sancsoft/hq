@@ -85,7 +85,7 @@ namespace HQ.Server.Services
                 Description = time.Notes,
                 Activity = time.Activity?.Name ?? String.Empty,
                 Task = time.Task ?? String.Empty,
-                RequireTask = time.ChargeCode.Project?.RequireTask ?? false,
+                TaskRequirement = time.ChargeCode.Project?.TaskRequirement ?? TaskRequirement.Optional,
                 RequireActivity = (time.ChargeCode.Project?.Activities?.Count ?? 0) > 0,
                 ChargeCode = time.ChargeCode.Code,
                 Client = time.ChargeCode.Project?.Client?.Name ?? String.Empty,
@@ -135,7 +135,7 @@ namespace HQ.Server.Services
                 Description = time.Notes,
                 Activity = time.Activity?.Name ?? String.Empty,
                 Task = time.Task ?? String.Empty,
-                RequireTask = time.ChargeCode.Project?.RequireTask ?? false,
+                TaskRequirement = time.ChargeCode.Project?.TaskRequirement ?? TaskRequirement.Optional,
                 RequireActivity = (time.ChargeCode.Project?.Activities?.Count ?? 0) > 0,
                 ChargeCode = time.ChargeCode.Code,
                 Client = time.ChargeCode.Project?.Client?.Name ?? String.Empty,
@@ -365,6 +365,11 @@ namespace HQ.Server.Services
         }
         public async Task SendEmployeeHoursEmail(CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var date = DateOnly.FromDateTime(DateTime.UtcNow);
 
             var staff = await _context.Staff

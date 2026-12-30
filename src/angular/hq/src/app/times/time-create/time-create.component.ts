@@ -1,5 +1,5 @@
-/* eslint-disable rxjs-angular/prefer-async-pipe */
-import { Component, OnDestroy } from '@angular/core';
+/* eslint-disable rxjs-angular-x/prefer-async-pipe */
+import { Component, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import {
   FormGroup,
   FormControl,
@@ -24,11 +24,13 @@ import {
   combineLatest,
   startWith,
 } from 'rxjs';
+import { enumToArray } from '../../core/functions/enum-to-array';
 import { APIError } from '../../errors/apierror';
 import {
   Activity,
   GetChargeCodeRecordV1,
 } from '../../models/charge-codes/get-chargecodes-v1';
+import { TimeStatus } from '../../enums/time-status';
 import { HQService } from '../../services/hq.service';
 import { CommonModule } from '@angular/common';
 import { ErrorDisplayComponent } from '../../errors/error-display/error-display.component';
@@ -43,6 +45,7 @@ import { CoreModule } from '../../core/core.module';
 import { GetStaffV1Record } from '../../models/staff-members/get-staff-member-v1';
 import { ToastService } from '../../services/toast.service';
 import { localISODate } from '../../common/functions/local-iso-date';
+import { TaskRequirement } from '../../enums/task-requirement';
 
 interface Form {
   ProjectId: FormControl<string | null>;
@@ -54,11 +57,11 @@ interface Form {
   Task: FormControl<string | null>;
   Notes: FormControl<string | null>;
   StaffId: FormControl<string | null>;
+  Status: FormControl<TimeStatus | null>;
 }
 
 @Component({
   selector: 'hq-time-create',
-  standalone: true,
   imports: [
     CommonModule,
     FormsModule,
@@ -68,7 +71,7 @@ interface Form {
     RouterLinkActive,
     CoreModule,
   ],
-
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './time-create.component.html',
 })
 export class TimeCreateComponent implements OnDestroy {
@@ -79,6 +82,7 @@ export class TimeCreateComponent implements OnDestroy {
   chargeCodes$: Observable<GetChargeCodeRecordV1[]>;
   staffMembers$: Observable<GetStaffV1Record[]>;
   activities$: Observable<Activity[] | null>;
+  public timeStatusValues = enumToArray(TimeStatus);
 
   clients$: Observable<GetTimeRecordClientsV1[]>;
   timeId?: string;
@@ -86,8 +90,11 @@ export class TimeCreateComponent implements OnDestroy {
   showProjects$ = new BehaviorSubject<boolean | null>(null);
   showQuotes$ = new BehaviorSubject<boolean | null>(null);
   showServices$ = new BehaviorSubject<boolean | null>(null);
-  requireTask$ = new BehaviorSubject<boolean>(false);
+  requireTask$ = new BehaviorSubject<TaskRequirement>(TaskRequirement.Disabled);
   private destroyed$ = new Subject<void>();
+  private lastTaskRequirement = TaskRequirement.Disabled;
+
+  taskRequirement = TaskRequirement;
 
   form = new FormGroup<Form>({
     ProjectId: new FormControl<string | null>(null, {
@@ -118,6 +125,9 @@ export class TimeCreateComponent implements OnDestroy {
       validators: [Validators.required],
     }),
     StaffId: new FormControl<string | null>(null, {
+      validators: [Validators.required],
+    }),
+    Status: new FormControl<TimeStatus | null>(null, {
       validators: [Validators.required],
     }),
   });
@@ -166,17 +176,13 @@ export class TimeCreateComponent implements OnDestroy {
     chargeCodeSelection$.pipe(takeUntil(this.destroyed$)).subscribe({
       next: ([chargeCodes, code]) => {
         const chargeCode = chargeCodes.find((t) => t.code === code);
-        const mustTask = chargeCode?.requireTask ?? false;
-        this.requireTask$.next(mustTask);
-
-        const taskCtrl = this.form.controls.Task;
-        if (mustTask) {
-          taskCtrl.addValidators(Validators.required);
-        } else {
-          taskCtrl.clearValidators();
-        }
-        taskCtrl.updateValueAndValidity({ emitEvent: false });
+        this.requireTask$.next(
+          chargeCode
+            ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
+            : TaskRequirement.Disabled,
+        );
       },
+      error: console.error,
     });
 
     this.activities$ = combineLatest([
@@ -196,6 +202,8 @@ export class TimeCreateComponent implements OnDestroy {
       },
       error: console.error,
     });
+
+    this.timeStatusValues = enumToArray(TimeStatus);
 
     combineLatest([
       this.chargeCodes$,
@@ -225,7 +233,16 @@ export class TimeCreateComponent implements OnDestroy {
       },
       error: console.error,
     });
+
+    this.requireTask$.pipe(takeUntil(this.destroyed$)).subscribe({
+      next: (requirement) => {
+        this.lastTaskRequirement = requirement;
+        this.applyTaskState();
+      },
+      error: console.error,
+    });
   }
+
   ngOnDestroy() {
     this.destroyed$.next();
     this.destroyed$.complete();
@@ -233,18 +250,16 @@ export class TimeCreateComponent implements OnDestroy {
 
   async submit() {
     this.form.markAllAsTouched();
-    console.log(this.form.value);
     if (this.form.invalid) {
       this.apiErrors = [];
       this.apiErrors = ['Invlid Form Error'];
       return;
     }
-    console.log('Form is valid');
 
     try {
       const request = this.form.value;
       await firstValueFrom(
-        this.hqService.upsertTimeV1({ ...request, id: null }),
+        this.hqService.adminUpsertTimeV1({ ...request, id: null }),
       );
       await this.router.navigate(['../'], { relativeTo: this.route });
     } catch (err) {
@@ -256,6 +271,7 @@ export class TimeCreateComponent implements OnDestroy {
       }
     }
   }
+
   updateHours(event: Event) {
     const hours = (event.target as HTMLInputElement).value;
     const roundedHours = roundToNextQuarter(hours);
@@ -263,16 +279,30 @@ export class TimeCreateComponent implements OnDestroy {
   }
 
   private setMaximumHours(maxTime?: number): void {
-    const maxTimeEntry = maxTime;
-    console.log('maxTimeEntry ', maxTimeEntry, maxTime);
-    if (maxTimeEntry !== undefined && maxTimeEntry !== null) {
+    if (maxTime !== undefined && maxTime !== null) {
       this.form.controls.Hours.setValidators([
         Validators.required,
         Validators.min(0.25),
-        Validators.max(maxTimeEntry),
+        Validators.max(maxTime),
       ]);
       this.form.controls.Hours.updateValueAndValidity();
     }
+  }
+
+  private applyTaskState(): void {
+    const task = this.form.controls.Task;
+    if (this.lastTaskRequirement === TaskRequirement.Required) {
+      task.addValidators(Validators.required);
+      task.enable({ emitEvent: false });
+    } else if (this.lastTaskRequirement === TaskRequirement.Disabled) {
+      task.removeValidators(Validators.required);
+      task.disable({ emitEvent: false });
+    } else {
+      // Optional
+      task.removeValidators(Validators.required);
+      task.enable({ emitEvent: false });
+    }
+    task.updateValueAndValidity({ emitEvent: false });
   }
   // private async getTime() {
   //   try {

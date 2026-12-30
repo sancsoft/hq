@@ -1,8 +1,8 @@
-/* eslint-disable rxjs-angular/prefer-takeuntil */
-/* eslint-disable rxjs-angular/prefer-async-pipe */
+/* eslint-disable rxjs-angular-x/prefer-takeuntil */
+/* eslint-disable rxjs-angular-x/prefer-async-pipe */
 import { ProjectPsrDetailsComponent } from './project-psr-details/project-psr-details.component';
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import {
   ActivatedRoute,
   Router,
@@ -12,14 +12,14 @@ import {
 } from '@angular/router';
 import { map } from 'rxjs';
 import { ProjectPsrListComponent } from './project-psr-list/project-psr-list.component';
-import { DualPanelComponent } from '../../core/components/dual-panel/dual-panel.component';
 import { CoreModule } from '../../core/core.module';
 import { PanelComponent } from '../../core/components/panel/panel.component';
+import { FormsModule } from '@angular/forms';
 import { ProjectDetailsService } from './project-details.service';
+import { ProjectDetailsSearchService } from './project-details-search.service';
 
 @Component({
   selector: 'hq-project-details',
-  standalone: true,
   imports: [
     CommonModule,
     RouterOutlet,
@@ -29,9 +29,10 @@ import { ProjectDetailsService } from './project-details.service';
     ProjectPsrDetailsComponent,
     CoreModule,
     PanelComponent,
-    DualPanelComponent,
+    FormsModule,
   ],
-  providers: [ProjectDetailsService],
+  providers: [ProjectDetailsService, ProjectDetailsSearchService],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './project-details.component.html',
 })
 export class ProjectDetailsComponent {
@@ -39,6 +40,7 @@ export class ProjectDetailsComponent {
     private router: Router,
     private route: ActivatedRoute,
     public projectDetailService: ProjectDetailsService,
+    public searchService: ProjectDetailsSearchService,
   ) {
     const projectId$ = this.route.paramMap.pipe(
       map((params) => params.get('projectId')),

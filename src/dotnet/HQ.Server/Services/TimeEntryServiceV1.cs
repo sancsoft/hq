@@ -3,7 +3,6 @@ using System.Data;
 using System.Globalization;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -19,6 +18,7 @@ using HQ.Server.Data.Models;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 
 namespace HQ.Server.Services
@@ -28,15 +28,41 @@ namespace HQ.Server.Services
         private readonly HQDbContext _context;
         private readonly ILogger<TimeEntryServiceV1> _logger;
         private readonly IBackgroundJobClient _backgroundJobClient;
+        private readonly IOptionsMonitor<HQServerOptions> _options;
 
-        public TimeEntryServiceV1(HQDbContext context, ILogger<TimeEntryServiceV1> logger, IBackgroundJobClient backgroundJobClient)
+        public TimeEntryServiceV1(HQDbContext context, ILogger<TimeEntryServiceV1> logger, IBackgroundJobClient backgroundJobClient, IOptionsMonitor<HQServerOptions> options)
         {
             this._context = context;
             _logger = logger;
             _backgroundJobClient = backgroundJobClient;
+            _options = options;
         }
 
         public async Task<Result<UpsertTimeV1.Response>> UpsertTimeV1(UpsertTimeV1.Request request, CancellationToken ct = default)
+        {
+            var result = await UpsertTimeCore(request, null, ct);
+
+            if (result.IsFailed)
+            {
+                return Result.Fail<UpsertTimeV1.Response>(result.Errors);
+            }
+
+            return Result.Ok(new UpsertTimeV1.Response() { Id = result.Value });
+        }
+
+        public async Task<Result<AdminUpsertTimeV1.Response>> AdminUpsertTimeV1(AdminUpsertTimeV1.Request request, CancellationToken ct = default)
+        {
+            var result = await UpsertTimeCore(request, request.Status, ct);
+
+            if (result.IsFailed)
+            {
+                return Result.Fail<AdminUpsertTimeV1.Response>(result.Errors);
+            }
+
+            return Result.Ok(new AdminUpsertTimeV1.Response() { Id = result.Value });
+        }
+
+        private async Task<Result<Guid>> UpsertTimeCore(UpsertTimeV1.Request request, TimeStatus? status, CancellationToken ct)
         {
             var validationResult = Result.Merge(
                 Result.FailIf(!request.Id.HasValue && request.StaffId == null, "Staff is required."),
@@ -51,7 +77,7 @@ namespace HQ.Server.Services
 
 
             var timeEntry = _context.Times.FirstOrDefault(t => t.Id == request.Id);
-
+            var previousStatus = timeEntry?.Status;
 
             if (timeEntry == null)
             {
@@ -81,6 +107,17 @@ namespace HQ.Server.Services
                 }
             }
 
+            // A time entry cannot be submitted if its charge code is not active (e.g. the
+            // project has been closed). Only validate when the entry is actually being
+            // submitted so that editing an already submitted entry is still allowed.
+            var isSubmitting = status.HasValue
+                && (status.Value == TimeStatus.Submitted || status.Value == TimeStatus.Resubmitted)
+                && previousStatus != status.Value;
+            if (isSubmitting && !chargeCode.Active)
+            {
+                return Result.Fail($"The charge code {chargeCode.Code} is not active. The time entry cannot be submitted.");
+            }
+
 
             if (request.ChargeCodeId.HasValue)
             {
@@ -92,7 +129,7 @@ namespace HQ.Server.Services
             {
                 return Result.Fail("Project not found for the given charge code.");
             }
-            if (project.RequireTask && string.IsNullOrEmpty(request.Task))
+            if (project.TaskRequirement == TaskRequirement.Required && string.IsNullOrEmpty(request.Task))
             {
                 return Result.Fail("Task is required for this project.");
             }
@@ -127,9 +164,17 @@ namespace HQ.Server.Services
             timeEntry.Hours = request.Hours ?? 0;
             timeEntry.Task = request.Task;
 
+            // The status is only changed when the caller provides one (the admin time
+            // create/edit form). Staff edits keep the current status until the entry is
+            // submitted or resubmitted.
+            if (status.HasValue)
+            {
+                timeEntry.Status = status.Value;
+            }
+
             await _context.SaveChangesAsync(ct);
 
-            return Result.Ok(new UpsertTimeV1.Response() { Id = timeEntry.Id });
+            return Result.Ok(timeEntry.Id);
         }
 
         public async Task<Result<CreateInvoicedTimeV1.Response>> CreateInvoicedTimeV1(CreateInvoicedTimeV1.Request request, CancellationToken ct = default)
@@ -196,7 +241,7 @@ namespace HQ.Server.Services
             {
                 return Result.Fail("Project not found for the given charge code.");
             }
-            if (project.RequireTask && string.IsNullOrEmpty(request.Task))
+            if (project.TaskRequirement == TaskRequirement.Required && string.IsNullOrEmpty(request.Task))
             {
                 return Result.Fail("Task is required for this project.");
             }
@@ -322,8 +367,6 @@ namespace HQ.Server.Services
         public async Task<Result<UpsertTimeTaskV1.Response>> UpsertTimeTaskV1(UpsertTimeTaskV1.Request request, CancellationToken ct = default)
         {
             var timeEntry = _context.Times.FirstOrDefault(t => t.Id == request.Id);
-
-
             if (timeEntry == null)
             {
                 return Result.Fail("Time Id is required.");
@@ -334,6 +377,26 @@ namespace HQ.Server.Services
             await _context.SaveChangesAsync(ct);
             return Result.Ok(new UpsertTimeTaskV1.Response() { Id = timeEntry.Id });
         }
+        public async Task<Result<UpsertTimeStatusUnsubmittedV1.Response>> UpsertTimeStatusUnsubmittedV1(UpsertTimeStatusUnsubmittedV1.Request request, CancellationToken ct = default)
+        {
+            var timeEntries = _context.Times.Where(t => request.Ids.Contains(t.Id));
+            if (timeEntries == null)
+            {
+                return Result.Fail("Time Id is required.");
+            }
+
+            foreach (var time in timeEntries)
+            {
+                if (time.Status == TimeStatus.Submitted)
+                {
+                    time.Status = TimeStatus.Unsubmitted;
+                }
+            }
+
+            await _context.SaveChangesAsync(ct);
+
+            return Result.Ok(new UpsertTimeStatusUnsubmittedV1.Response() { });
+        }
         public async Task<Result<SubmitTimesV1.Response>> SubmitTimesV1(SubmitTimesV1.Request request, CancellationToken ct = default)
         {
             var timeEntries = _context.Times.Where(t => request.Ids.Contains(t.Id));
@@ -342,19 +405,50 @@ namespace HQ.Server.Services
                 return Result.Fail("Time Id is required.");
             }
 
+            var timeEntriesList = await timeEntries
+                .Include(t => t.ChargeCode)
+                .ToListAsync(ct);
+
+            // A time entry cannot be submitted if its charge code is not active (e.g. the
+            // project has been closed).
+            var timesToSubmit = timeEntriesList
+                .Where(t => t.Status == TimeStatus.Unsubmitted || t.Status == TimeStatus.Rejected)
+                .ToList();
+            var invalidTimes = timesToSubmit
+                .Where(t => t.ChargeCode == null || !t.ChargeCode.Active)
+                .ToList();
+            if (invalidTimes.Count > 0)
+            {
+                var codes = invalidTimes
+                    .Select(t => t.ChargeCode?.Code ?? "unknown")
+                    .Distinct()
+                    .ToList();
+                return Result.Fail($"Cannot submit time entries with inactive charge codes: {string.Join(", ", codes)}");
+            }
+
             var chargeCodesWithActivities = await _context.ChargeCodes
                 .Where(t => t.Project!.Activities.Any())
                 .Select(t => t.Id)
                 .ToListAsync(ct);
 
-            foreach (var time in timeEntries)
+            var chargeCodesRequiringTask = await _context.ChargeCodes
+                .Where(t => t.Project!.TaskRequirement == TaskRequirement.Required)
+                .Select(t => t.Id)
+                .ToListAsync(ct);
+
+            // Time entries cannot be submitted while any of them is missing a task or
+            // activity required by its project.
+            var missingRequiredTasksOrActivities = timesToSubmit.Any(t =>
+                (chargeCodesWithActivities.Contains(t.ChargeCodeId) && !t.ActivityId.HasValue)
+                || (chargeCodesRequiringTask.Contains(t.ChargeCodeId) && string.IsNullOrEmpty(t.Task)));
+            if (missingRequiredTasksOrActivities)
+            {
+                return Result.Fail("Cannot submit time entries with missing required tasks or activities. Please resolve them before submitting.");
+            }
+
+            foreach (var time in timeEntriesList)
             {
                 if (time.Hours == 0 || String.IsNullOrEmpty(time.Notes))
-                {
-                    continue;
-                }
-
-                if (chargeCodesWithActivities.Contains(time.ChargeCodeId) && !time.ActivityId.HasValue)
                 {
                     continue;
                 }
@@ -454,12 +548,15 @@ namespace HQ.Server.Services
             {
                 return Result.Fail($"The Invoice: {request.InvoiceId} not found");
             }
-            if (request.TimeEntries == null || request.TimeEntries.Count() == 0)
+            var timeEntriesId = (request.Ids ?? [])
+                .Where(t => t != Guid.Empty)
+                .Distinct()
+                .ToList();
+            if (timeEntriesId.Count == 0)
             {
                 return Result.Fail("No time entries were selected.");
             }
 
-            var timeEntriesId = request.TimeEntries.Select(t => t.Id).ToList();
             var timeEntriesFromDb = await _context.Times
                 .Where(t => timeEntriesId.Contains(t.Id))
                 .ToListAsync(ct);
@@ -468,13 +565,14 @@ namespace HQ.Server.Services
             {
                 var dbEntryIds = timeEntriesFromDb.Select(t => t.Id).ToList();
                 var missedEntries = (from id in timeEntriesId.Except(dbEntryIds) select id).ToList();
-                return Result.Fail($"{missedEntries.Count}/{request.TimeEntries.Count} time entries could not be found.");
+                return Result.Fail($"{missedEntries.Count}/{timeEntriesId.Count} time entries could not be found.");
             }
 
             foreach (var t in timeEntriesFromDb)
             {
                 if (t.InvoiceId == null)
                     t.InvoiceId = invoice.Id;
+                t.HoursInvoiced ??= t.HoursApproved ?? t.Hours;
             }
             await _context.SaveChangesAsync(ct);
             return Result.Ok();
@@ -482,30 +580,40 @@ namespace HQ.Server.Services
 
         public async Task<Result> RemoveTimeFromInvoiceV1(RemoveTimeFromInvoiceV1.Request request, CancellationToken ct = default)
         {
-            if (request.Id == Guid.Empty)
-            {
-                return Result.Fail("Time entry Id can't be null or empty");
-            }
-            var timeEntry = _context.Times.FirstOrDefault(t => t.Id == request.Id);
+            var timeEntryIds = (request.Ids ?? [])
+                .Where(t => t != Guid.Empty)
+                .ToHashSet();
 
-
-            if (timeEntry == null)
+            if (request.Id != Guid.Empty)
             {
-                return Result.Fail("Time entry could not be found.");
+                timeEntryIds.Add(request.Id);
             }
-            var invoice = await _context.Invoices.Where(t => t.Id == timeEntry.InvoiceId).FirstOrDefaultAsync();
 
-            if (invoice != null)
+            if (timeEntryIds.Count == 0)
             {
-                timeEntry.InvoiceId = null;
-                timeEntry.HoursInvoiced = null;
+                return Result.Fail("At least one time entry Id is required.");
             }
-            else
+
+            var timeEntries = await _context.Times
+                .Where(t => timeEntryIds.Contains(t.Id))
+                .Select(t => new { t.Id, t.InvoiceId })
+                .ToListAsync(ct);
+
+            if (timeEntries.Count != timeEntryIds.Count)
+            {
+                return Result.Fail("Times entries could not be found.");
+            }
+
+            if (timeEntries.Any(t => t.InvoiceId == null))
             {
                 return Result.Fail("This time entry was not invoiced.");
             }
 
-            await _context.SaveChangesAsync(ct);
+            await _context.Times
+                .Where(t => timeEntryIds.Contains(t.Id))
+                .ExecuteUpdateAsync(t => t
+                    .SetProperty(x => x.InvoiceId, (Guid?)null), ct);
+
             return Result.Ok();
         }
 
@@ -664,27 +772,14 @@ namespace HQ.Server.Services
                 CreatedAt = t.CreatedAt,
             });
 
-            var sortMap = new Dictionary<GetTimesV1.SortColumn, string>()
-            {
-                { Abstractions.Times.GetTimesV1.SortColumn.Hours, "Hours" },
-                { Abstractions.Times.GetTimesV1.SortColumn.Date, "Date" },
-                { Abstractions.Times.GetTimesV1.SortColumn.ChargeCode, "ChargeCode" },
-                { Abstractions.Times.GetTimesV1.SortColumn.Billable, "Billable" },
-                { Abstractions.Times.GetTimesV1.SortColumn.ClientName, "Client" },
-                { Abstractions.Times.GetTimesV1.SortColumn.ProjectName, "ProjectName" },
-                { Abstractions.Times.GetTimesV1.SortColumn.StaffName, "StaffName" },
-                { Abstractions.Times.GetTimesV1.SortColumn.HoursApproved, "HoursApproved" }
-            };
-
-
-            var sortProperty = sortMap[request.SortBy];
-
             // HoursApproved has to sort differently since the Hours column displayed on invoice time list pages technically use
             // a records HoursApproved value only if the record has been approved, and otherwise uses the records Hours value
             // Sorting this way should prevent null values throwing off the time orders like with the standard OrderBy column name approach
-            if (sortProperty == "HoursApproved")
+            if (request.SortBy == Abstractions.Times.GetTimesV1.SortColumn.HoursInvoiced || request.SortBy == Abstractions.Times.GetTimesV1.SortColumn.HoursApproved)
             {
-                var tempMapped = mapped.Select(t => new { Record = t, FunctionalHours = t.HoursApproved ?? t.Hours });
+                var tempMapped = request.SortBy == Abstractions.Times.GetTimesV1.SortColumn.HoursInvoiced
+                     ? mapped.Select(t => new { Record = t, FunctionalHours = t.HoursInvoiced ?? t.HoursApproved ?? t.Hours })
+                     : mapped.Select(t => new { Record = t, FunctionalHours = t.HoursApproved ?? t.Hours });
 
                 var sorted = request.SortDirection == SortDirection.Asc ?
                     tempMapped.OrderBy(t => EF.Property<object>(t, "FunctionalHours")) :
@@ -692,23 +787,49 @@ namespace HQ.Server.Services
 
                 sorted = sorted
                     .ThenBy(t => t.Record.Date)
-                    .ThenBy(t => t.Record.StaffName)
-                    .ThenBy(t => t.Record.ClientName)
-                    .ThenBy(t => t.Record.ProjectName);
+                    .ThenBy(t => t.Record.StaffName!.ToLower())
+                    .ThenBy(t => t.Record.ClientName!.ToLower())
+                    .ThenBy(t => t.Record.ProjectName!.ToLower());
 
                 mapped = sorted.Select(t => t.Record);
             }
             else
             {
-                var sorted = request.SortDirection == SortDirection.Asc ?
-                    mapped.OrderBy(t => EF.Property<object>(t, sortProperty)) :
-                    mapped.OrderByDescending(t => EF.Property<object>(t, sortProperty));
+                var sorted = request.SortDirection == SortDirection.Asc
+                    ? request.SortBy switch
+                    {
+                        Abstractions.Times.GetTimesV1.SortColumn.Hours => mapped.OrderBy(t => t.Hours),
+                        Abstractions.Times.GetTimesV1.SortColumn.Date => mapped.OrderBy(t => t.Date),
+                        Abstractions.Times.GetTimesV1.SortColumn.ChargeCode => mapped.OrderBy(t => t.ChargeCode.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.Billable => mapped.OrderBy(t => t.Billable),
+                        Abstractions.Times.GetTimesV1.SortColumn.ClientName => mapped.OrderBy(t => t.ClientName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.ProjectName => mapped.OrderBy(t => t.ProjectName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.StaffName => mapped.OrderBy(t => t.StaffName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.ActivityName => mapped.OrderBy(t => t.ActivityName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.Task => mapped.OrderBy(t => t.Task!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.CreatedAt => mapped.OrderBy(t => t.CreatedAt),
+                        _ => mapped.OrderBy(t => t.Id),
+                    }
+                    : request.SortBy switch
+                    {
+                        Abstractions.Times.GetTimesV1.SortColumn.Hours => mapped.OrderByDescending(t => t.Hours),
+                        Abstractions.Times.GetTimesV1.SortColumn.Date => mapped.OrderByDescending(t => t.Date),
+                        Abstractions.Times.GetTimesV1.SortColumn.ChargeCode => mapped.OrderByDescending(t => t.ChargeCode.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.Billable => mapped.OrderByDescending(t => t.Billable),
+                        Abstractions.Times.GetTimesV1.SortColumn.ClientName => mapped.OrderByDescending(t => t.ClientName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.ProjectName => mapped.OrderByDescending(t => t.ProjectName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.StaffName => mapped.OrderByDescending(t => t.StaffName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.ActivityName => mapped.OrderByDescending(t => t.ActivityName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.Task => mapped.OrderByDescending(t => t.Task!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.CreatedAt => mapped.OrderByDescending(t => t.CreatedAt),
+                        _ => mapped.OrderByDescending(t => t.Id),
+                    };
 
                 sorted = sorted
                     .ThenBy(t => t.Date)
-                    .ThenBy(t => t.StaffName)
-                    .ThenBy(t => t.ClientName)
-                    .ThenBy(t => t.ProjectName);
+                    .ThenBy(t => t.StaffName!.ToLower())
+                    .ThenBy(t => t.ClientName!.ToLower())
+                    .ThenBy(t => t.ProjectName!.ToLower());
 
                 mapped = sorted;
             }
@@ -835,15 +956,6 @@ namespace HQ.Server.Services
                 });
 
 
-            var sortMap = new Dictionary<Abstractions.Times.GetTimesV1.SortColumn, string>()
-            {
-                { Abstractions.Times.GetTimesV1.SortColumn.Hours, "Hours" },
-                { Abstractions.Times.GetTimesV1.SortColumn.Date, "Date" },
-                { Abstractions.Times.GetTimesV1.SortColumn.ChargeCode, "ChargeCode" },
-                { Abstractions.Times.GetTimesV1.SortColumn.ClientName, "ClientName" },
-                { Abstractions.Times.GetTimesV1.SortColumn.ProjectName, "ProjectName" },
-            };
-
             if (request.SortBy == Abstractions.Times.GetTimesV1.SortColumn.Date)
             {
                 if (request.SortDirection == SortDirection.Desc)
@@ -859,13 +971,25 @@ namespace HQ.Server.Services
                         .ThenBy(t => t.CreatedAt);
                 }
             }
-            else if (sortMap.ContainsKey(request.SortBy))
+            else
             {
-                var sortProperty = sortMap[request.SortBy];
-
                 times = request.SortDirection == SortDirection.Asc
-                    ? times.OrderBy(t => EF.Property<object>(t, sortProperty))
-                    : times.OrderByDescending(t => EF.Property<object>(t, sortProperty));
+                    ? request.SortBy switch
+                    {
+                        Abstractions.Times.GetTimesV1.SortColumn.Hours => times.OrderBy(t => t.Hours),
+                        Abstractions.Times.GetTimesV1.SortColumn.ChargeCode => times.OrderBy(t => t.ChargeCode.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.ClientName => times.OrderBy(t => t.ClientName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.ProjectName => times.OrderBy(t => t.ProjectName!.ToLower()),
+                        _ => times,
+                    }
+                    : request.SortBy switch
+                    {
+                        Abstractions.Times.GetTimesV1.SortColumn.Hours => times.OrderByDescending(t => t.Hours),
+                        Abstractions.Times.GetTimesV1.SortColumn.ChargeCode => times.OrderByDescending(t => t.ChargeCode.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.ClientName => times.OrderByDescending(t => t.ClientName!.ToLower()),
+                        Abstractions.Times.GetTimesV1.SortColumn.ProjectName => times.OrderByDescending(t => t.ProjectName!.ToLower()),
+                        _ => times,
+                    };
             }
 
             var timeEntriesList = await times.ToListAsync(ct);
@@ -907,6 +1031,8 @@ namespace HQ.Server.Services
                     CanCreateTime = !staff.TimeEntryCutoffDate.HasValue || endDate >= staff.TimeEntryCutoffDate.Value
                 };
 
+                response.CanUnlock = !rejectedTimes.CanCreateTime;
+
                 response.Dates.Add(rejectedTimes);
             }
             else if (request.Period == Period.Today || request.Period == Period.Week)
@@ -929,6 +1055,8 @@ namespace HQ.Server.Services
 
                     timeForDate.CanCreateTime = !staff.TimeEntryCutoffDate.HasValue || timeForDate.Date >= staff.TimeEntryCutoffDate.Value;
 
+                    response.CanUnlock = !timeForDate.CanCreateTime;
+
                     response.Dates.Add(timeForDate);
                     date = date.AddDays(-1);
                 }
@@ -946,10 +1074,11 @@ namespace HQ.Server.Services
                     CanCreateTime = !staff.TimeEntryCutoffDate.HasValue || endDate >= staff.TimeEntryCutoffDate.Value
                 };
 
+                response.CanUnlock = !timeForMonth.CanCreateTime;
                 response.Dates.Add(timeForMonth);
             }
             response.CanSubmit = groupedTimes.Count > 0 && !groupedTimes.Any(t => t.Value.Any(x => x.Hours == 0 || String.IsNullOrEmpty(x.Notes))) && groupedTimes.Any(t => t.Value.Any(x => x.TimeStatus == TimeStatus.Unsubmitted || x.TimeStatus == TimeStatus.Rejected));
-
+            response.CanUnsubmit = groupedTimes.Count > 0 && !groupedTimes.Any(t => t.Value.Any(x => x.Hours == 0 || String.IsNullOrEmpty(x.Notes))) && groupedTimes.Any(t => t.Value.Any(x => x.TimeStatus == TimeStatus.Submitted));
 
             return response;
         }
@@ -984,9 +1113,10 @@ namespace HQ.Server.Services
         {
             var stream = new MemoryStream();
             var streamWriter = new StreamWriter(stream);
-            var csvWriter = new CsvWriter(streamWriter, new CsvConfiguration(CultureInfo.InvariantCulture));
-
-            csvWriter.Context.RegisterClassMap<ExportTimeClassMap>();
+            var csvWriter = CsvWriter.Create(streamWriter, new CsvWriterOptions
+            {
+                FormatProvider = CultureInfo.InvariantCulture,
+            }, leaveOpen: true);
 
             var mappedRequest = MapToGetTimesV1Request(request);
             var records = await this.GetTimesV1(mappedRequest);
@@ -995,7 +1125,28 @@ namespace HQ.Server.Services
                 return Result.Fail(records.Errors);
             }
 
-            csvWriter.WriteRecords(records.Value.Records);
+            var exportRecords = records.Value.Records.Select(record => new ExportTimeCsvRecord
+            {
+                Date = record.Date,
+                StaffName = record.StaffName,
+                ClientName = record.ClientName,
+                ProjectName = record.ProjectName,
+                ChargeCode = record.ChargeCode,
+                Billable = record.Billable,
+                ActivityName = record.ActivityName,
+                Task = record.Task,
+                Hours = record.Hours,
+                BillableHours = record.BillableHours,
+                InvoicedHours = record.HoursInvoiced,
+                InvoiceNumber = record.InvoiceNumber,
+                HoursApprovedBy = record.HoursApprovedBy,
+                Description = record.Description,
+                Status = record.Status,
+            });
+
+            csvWriter.WriteRecords(exportRecords);
+
+            await csvWriter.FlushAsync(ct);
             await streamWriter.FlushAsync(ct);
 
             stream.Seek(0, SeekOrigin.Begin);
@@ -1008,29 +1159,13 @@ namespace HQ.Server.Services
             };
         }
 
-        private class ExportTimeClassMap : ClassMap<GetTimesV1.Record>
-        {
-            public ExportTimeClassMap()
-            {
-                Map(t => t.Date).Name("Date");
-                Map(t => t.StaffName).Name("Staff");
-                Map(t => t.ClientName).Name("Client");
-                Map(t => t.ProjectName).Name("Project");
-                Map(t => t.ChargeCode).Name("ChargeCode");
-                Map(t => t.Billable).Name("Billable").Convert(t => t.Value.Billable ? "Y" : "N");
-                Map(t => t.ActivityName).Name("Activity");
-                Map(t => t.Task).Name("Task");
-                Map(t => t.Hours).Name("Hours");
-                Map(t => t.BillableHours).Name("AcceptedHours");
-                Map(t => t.HoursInvoiced).Name("HoursInvoiced");
-                Map(t => t.HoursApprovedBy).Name("AcceptedBy");
-                Map(t => t.Description).Name("Description");
-                Map(t => t.Status).Name("Status");
-            }
-        }
-
         public async Task BackgroundSendTimeEntryReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);
@@ -1048,6 +1183,11 @@ namespace HQ.Server.Services
 
         public async Task BackgroundSendTimeSubmissionReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);
@@ -1066,6 +1206,11 @@ namespace HQ.Server.Services
 
         public async Task BackgroundSendRejectedTimeSubmissionReminderEmail(Period period, CancellationToken ct)
         {
+            if (_options.CurrentValue.DisableRecurringEmailJobs)
+            {
+                return;
+            }
+
             var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
             var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
             var times = _context.Times.Where(t => t.Date >= startDate && t.Date <= endDate);

@@ -9,7 +9,6 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -30,7 +29,6 @@ namespace HQ.CLI
         private readonly TJson _json;
         private readonly IEnumerable<TRow> _rows;
         private readonly List<(string Name, Func<TRow, string?> Render, bool Table, bool CSV, bool Wide)> _columns = new();
-        private Type? _csvClassMap;
 
         public OutputHelper(TJson json, IEnumerable<TRow> rows)
         {
@@ -41,13 +39,6 @@ namespace HQ.CLI
         public OutputHelper<TJson, TRow> WithColumn(string name, Func<TRow, string?> render, bool table = true, bool csv = true, bool wide = false)
         {
             _columns.Add((name, (t) => render(t), table, csv, wide));
-            return this;
-        }
-
-        public OutputHelper<TJson, TRow> WithCSVClassMap<TMap>()
-            where TMap : ClassMap<TRow>
-        {
-            _csvClassMap = typeof(TMap);
             return this;
         }
 
@@ -78,16 +69,12 @@ namespace HQ.CLI
                         using var stream = new MemoryStream();
                         using var reader = new StreamReader(stream);
                         using var writer = new StreamWriter(stream);
-                        using var csv = new CsvWriter(writer, CultureInfo.InvariantCulture);
-
-                        if (_csvClassMap != null)
+                        using var csv = CsvWriter.Create(writer, new CsvWriterOptions
                         {
-                            csv.Context.RegisterClassMap(_csvClassMap);
-                        }
+                            FormatProvider = CultureInfo.InvariantCulture,
+                        }, leaveOpen: false);
 
                         csv.WriteHeader<TRow>();
-
-                        csv.NextRecord();
 
                         if (_rows.Any())
                         {

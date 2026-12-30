@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
+using HQ.Abstractions.Enumerations;
+
 namespace HQ.Abstractions.Times
 {
     public class UpsertTimeV1
@@ -19,6 +21,19 @@ namespace HQ.Abstractions.Times
             public Guid? StaffId { get; set; }
             public string? ChargeCode { get; set; }
             public string? ActivityName { get; set; }
+        }
+
+        public class Response
+        {
+            public Guid Id { get; set; }
+        }
+    }
+
+    public class AdminUpsertTimeV1
+    {
+        public class Request : UpsertTimeV1.Request
+        {
+            public TimeStatus Status { get; set; }
         }
 
         public class Response
@@ -128,6 +143,20 @@ namespace HQ.Abstractions.Times
             public Guid Id { get; set; }
             public Guid? StaffId { get; set; }
             public string Task { get; set; } = "";
+        }
+
+        public class Response
+        {
+            public Guid Id { get; set; }
+        }
+    }
+
+    public class UpsertTimeStatusUnsubmittedV1
+    {
+        public class Request
+        {
+            public required List<Guid> Ids { get; set; }
+            public Guid? StaffId { get; set; }
         }
 
         public class Response

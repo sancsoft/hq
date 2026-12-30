@@ -100,7 +100,7 @@ public class SMTPEmailService : IEmailService
             message = debugMessage;
         }
 
-        var response = await client.SendAsync(message, ct);
+        var response = await client.SendAsync(new MailKit.Net.Smtp.SmtpSendRequest(message), ct);
         message.Dispose();
         await client.DisconnectAsync(true, ct);
     }

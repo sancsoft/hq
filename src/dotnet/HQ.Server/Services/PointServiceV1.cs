@@ -1,8 +1,6 @@
 using System.Formats.Asn1;
 using System.Globalization;
 
-using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -15,6 +13,7 @@ using HQ.Server.Data;
 using HQ.Server.Data.Models;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace HQ.Server.Services;
 
@@ -22,11 +21,13 @@ public class PointServiceV1
 {
     private readonly HQDbContext _context;
     private readonly IBackgroundJobClient _backgroundJobClient;
+    private readonly IOptionsMonitor<HQServerOptions> _options;
 
-    public PointServiceV1(HQDbContext context, IBackgroundJobClient backgroundJobClient)
+    public PointServiceV1(HQDbContext context, IBackgroundJobClient backgroundJobClient, IOptionsMonitor<HQServerOptions> options)
     {
         _context = context;
         _backgroundJobClient = backgroundJobClient;
+        _options = options;
     }
     public async Task<Result<GetPointsV1.Response>> GetPointsV1(GetPointsV1.Request request, CancellationToken ct = default)
     {
@@ -122,6 +123,30 @@ public class PointServiceV1
                 if (validationResult.IsFailed)
                 {
                     return validationResult;
+                }
+
+                // A charge code is invalid when it is not active (e.g. its project has been
+                // closed). Saving a plan is not allowed if any of the assigned charge codes
+                // are invalid.
+                var chargeCodeIds = request.Points!
+                    .Where(p => p.ChargeCodeId.HasValue)
+                    .Select(p => p.ChargeCodeId!.Value)
+                    .Distinct()
+                    .ToList();
+                if (chargeCodeIds.Count > 0)
+                {
+                    var chargeCodes = await _context.ChargeCodes
+                        .Where(t => chargeCodeIds.Contains(t.Id))
+                        .ToListAsync(ct);
+                    var invalidChargeCodes = chargeCodes
+                        .Where(t => !t.Active)
+                        .Select(t => t.Code)
+                        .Distinct()
+                        .ToList();
+                    if (invalidChargeCodes.Count > 0)
+                    {
+                        return Result.Fail($"The following charge codes are not active: {string.Join(", ", invalidChargeCodes)}");
+                    }
                 }
 
                 var pointIds = new List<Guid>();
@@ -440,6 +465,11 @@ public class PointServiceV1
 
     public async Task BackgroundSendPointSubmissionReminderEmail(Period period, CancellationToken ct)
     {
+        if (_options.CurrentValue.DisableRecurringEmailJobs)
+        {
+            return;
+        }
+
         var startDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodStartDate(period);
         var endDate = DateOnly.FromDateTime(DateTime.UtcNow).GetPeriodEndDate(period);
         var points = _context.Points.Where(t => t.Date >= startDate && t.Date <= endDate);

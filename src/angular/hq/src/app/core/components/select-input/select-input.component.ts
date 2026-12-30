@@ -13,6 +13,7 @@ import {
   QueryList,
   Self,
   ViewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
   FormControl,
@@ -42,7 +43,6 @@ import { chargeCodeToColor } from '../../../common/functions/charge-code-to-colo
 
 @Component({
   selector: 'hq-select-input',
-  standalone: true,
   imports: [
     CommonModule,
     FormsModule,
@@ -52,6 +52,7 @@ import { chargeCodeToColor } from '../../../common/functions/charge-code-to-colo
     SearchInputComponent,
     FormLabelComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './select-input.component.html',
 })
 export class SelectInputComponent<T>
@@ -70,7 +71,7 @@ export class SelectInputComponent<T>
   label: string | null = null;
 
   @Input()
-  variant: 'primary' | 'secondary' | 'pill' = 'primary';
+  variant: 'primary' | 'secondary' | 'tertiary' | 'pill' = 'primary';
 
   @Input()
   enableSearch: boolean = true;
@@ -80,6 +81,11 @@ export class SelectInputComponent<T>
 
   @Input()
   pillCode?: string | null = null;
+
+  // Displayed when the current value does not match any option (e.g. a charge
+  // code whose project has been closed and is no longer in the options list).
+  @Input()
+  displayValue?: string | null = null;
 
   chargeCodeToColor = chargeCodeToColor;
 

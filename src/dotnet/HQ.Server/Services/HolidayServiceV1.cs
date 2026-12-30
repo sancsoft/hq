@@ -2,7 +2,6 @@ using System.Formats.Asn1;
 using System.Globalization;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -138,19 +137,21 @@ public class HolidayServiceV1
 
         var total = await records.CountAsync(ct);
 
-        var sortMap = new Dictionary<GetHolidayV1.SortColumn, string>()
-        {
-            { Abstractions.Holiday.GetHolidayV1.SortColumn.Name, "Name" },
-            { Abstractions.Holiday.GetHolidayV1.SortColumn.Date, "Date" },
-            { Abstractions.Holiday.GetHolidayV1.SortColumn.Jurisdiciton, "Jurisdiction" },
-
-        };
-
-        var sortProperty = sortMap[request.SortBy];
-
-        records = request.SortDirection == SortDirection.Asc ?
-            records.OrderBy(t => EF.Property<object>(t, sortProperty)) :
-            records.OrderByDescending(t => EF.Property<object>(t, sortProperty));
+        records = request.SortDirection == SortDirection.Asc
+            ? request.SortBy switch
+            {
+                Abstractions.Holiday.GetHolidayV1.SortColumn.Name => records.OrderBy(t => t.Name.ToLower()),
+                Abstractions.Holiday.GetHolidayV1.SortColumn.Date => records.OrderBy(t => t.Date),
+                Abstractions.Holiday.GetHolidayV1.SortColumn.Jurisdiciton => records.OrderBy(t => t.Jurisdiciton),
+                _ => records,
+            }
+            : request.SortBy switch
+            {
+                Abstractions.Holiday.GetHolidayV1.SortColumn.Name => records.OrderByDescending(t => t.Name.ToLower()),
+                Abstractions.Holiday.GetHolidayV1.SortColumn.Date => records.OrderByDescending(t => t.Date),
+                Abstractions.Holiday.GetHolidayV1.SortColumn.Jurisdiciton => records.OrderByDescending(t => t.Jurisdiciton),
+                _ => records,
+            };
 
         if (request.Skip.HasValue)
         {
@@ -182,17 +183,16 @@ public class HolidayServiceV1
 
     public async Task<Result<ImportHolidayV1.Response>> ImportHolidayV1(ImportHolidayV1.Request request, CancellationToken ct = default)
     {
-        var conf = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var options = new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim,
-            MissingFieldFound = null,
-            HeaderValidated = null
+            FormatProvider = CultureInfo.InvariantCulture,
+            HasHeader = true,
+            TrimWhitespace = true,
         };
 
         await using var transaction = await _context.Database.BeginTransactionAsync(ct);
         using var reader = new StreamReader(request.File);
-        using var csv = new CsvReader(reader, conf);
+        using var csv = CsvReader.Create(reader, options, leaveOpen: false);
 
         var allHoliday = await _context.Holidays.ToListAsync(ct);
         var holidayById = allHoliday.ToDictionary(t => t.Id);

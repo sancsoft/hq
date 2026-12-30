@@ -16,10 +16,13 @@
     "
     [ngClass]="{
       'border-red-500 text-white': ngControl?.invalid && ngControl?.touched,
+      'border-red-700 text-white':
+        ngControl?.invalid && ngControl?.touched && variant === 'tertiary',
       'border-steel-blue-600 text-white':
         !(ngControl?.invalid && ngControl?.touched) && variant === 'primary',
       'border-black text-white':
-        !(ngControl?.invalid && ngControl?.touched) && variant === 'secondary',
+        !(ngControl?.invalid && ngControl?.touched) &&
+        (variant === 'secondary' || variant === 'tertiary'),
       'border-transparent':
         !(ngControl?.invalid && ngControl?.touched) && variant === 'pill',
       'border-white text-white': focused && variant !== 'pill',
@@ -38,6 +41,12 @@
           <ng-container
             [ngTemplateOutlet]="selectedOption.templateRef"
           ></ng-container>
+        }
+      } @else {
+        @if (displayValue) {
+          {{ displayValue }}
+        } @else if (value) {
+          {{ value }}
         }
       }
     </div>
@@ -119,7 +128,7 @@
         'border-black': !(ngControl?.invalid && ngControl?.touched),
       }"
       (keydown.enter)="onEnter($event.target)"
-      class="w-full pl-2 pr-[43px] appearance-none focus:outline-none hover:cursor-pointer font-medium row-start-1 col-start-1 border focus:border-white text-white bg-blue-900 rounded h-[30px]"
+      class="w-full pl-2 pr-[43px] text-[14px] appearance-none focus:outline-none hover:cursor-pointer font-medium row-start-1 col-start-1 border focus:border-white text-white bg-blue-900 rounded h-[36px] border-steel-blue-600"
     >
       @for (option of options; track option.value) {
         <option [ngValue]="option.value">

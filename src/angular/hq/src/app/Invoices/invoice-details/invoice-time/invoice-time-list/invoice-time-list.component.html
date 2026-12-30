@@ -1,7 +1,7 @@
 <div class="h-[calc(100dvh-106px)] fixed top-70 left-0 w-full flex flex-col">
   <div class="flex justify-between gap-[20px]">
     <div class="pb-3 px-5">
-      <h1 class="font-rajdhani font-semibold text-3xl">Invoice Details</h1>
+      <h1 class="font-rajdhani font-semibold text-3xl">Invoice Time</h1>
       <div>
         <div
           class="flex flex-col xl:flex-row xl:justify-between xl:items-center"
@@ -10,18 +10,26 @@
             @if (invoice$ | async; as invoice) {
               <div class="text-gray-50">
                 {{ invoice.invoiceNumber }}
+                @if (currentClient$ | async; as client) {
+                  |
+                  <a [routerLink]="['/clients', client.id]" class="underline">{{
+                    client.name
+                  }}</a>
+                }
               </div>
             }
             @if (currentClient$ | async; as client) {
               <div class="text-gray-50">
                 Client Email: {{ client.billingEmail || "None" }}
               </div>
-              <div class="text-gray-50">
-                Official Client Name -
-                <a [routerLink]="['/clients', client.id]" class="underline">{{
-                  client.officialName
-                }}</a>
-              </div>
+              @if (client.officialName) {
+                <div class="text-gray-50">
+                  Official Client Name -
+                  <a [routerLink]="['/clients', client.id]" class="underline">{{
+                    client.officialName
+                  }}</a>
+                </div>
+              }
             }
           </div>
         </div>
@@ -139,43 +147,43 @@
           <button
             type="button"
             (click)="toAddTime()"
-            class="inline-block text-center px-2 py-2 border rounded min-w-[120px] font-normal border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600 text-white"
+            [disabled]="isRemovingTimes"
+            [ngClass]="{
+              'border-gray-500 bg-gray-500': isRemovingTimes,
+              'border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600':
+                !isRemovingTimes,
+            }"
+            class="inline-block text-center px-2 py-2 border rounded min-w-[120px] font-normal text-white"
             title="Add new time entries"
           >
             +Time
+          </button>
+        }
+        @if ([HQRole.Executive, HQRole.Administrator] | inRole | async) {
+          <button
+            type="button"
+            [title]="
+              deleteBtnDisabled
+                ? 'No time entries selected to remove from invoice'
+                : 'Remove time entrie(s) from invoice'
+            "
+            [disabled]="deleteBtnDisabled || isRemovingTimes"
+            [ngClass]="{
+              'text-gray-50 border-gray-500 bg-gray-500 ':
+                deleteBtnDisabled || isRemovingTimes,
+              'border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600 text-white':
+                !deleteBtnDisabled && !isRemovingTimes,
+            }"
+            class="inline-block text-center px-2 py-2 border rounded min-w-[120px] font-normal border-orange-500 bg-orange-500 hover:bg-orange-600 hover:border-orange-600 text-white"
+            (click)="deleteFromInvoice()"
+          >
+            {{ isRemovingTimes ? "Removing..." : "Remove Time" }}
           </button>
         }
       </div>
     </div>
   </div>
 
-  <div class="grid gap-0 relative">
-    <main class="flex flex-col bg-black-alt overflow-y-auto">
-      <div
-        class="bg-black-alt border-steel-blue-600 border-t sticky top-0 flex h-[53px] z-50"
-      >
-        <div
-          class="w-full flex flex-row border-b border-black justify-between pe-5"
-        >
-          <div class="flex pt-[23px]">
-            <a
-              href="#"
-              routerLink="../details"
-              class="w-full min-w-[107px] text-center whitespace-nowrap px-3 py-1 font-bold hover:border-gray-100"
-              >Details</a
-            >
-            <a
-              href="#"
-              routerLink="./"
-              routerLinkActive="border-gray-100"
-              class="w-full min-w-[107px] text-center whitespace-nowrap px-3 py-1 font-bold border-b border-gray-100 hover:border-gray-100"
-              >Time</a
-            >
-          </div>
-        </div>
-      </div>
-    </main>
-  </div>
   <div class="overflow-scroll flex-auto bg-black-alt">
     <hq-table
       [withPagination]="false"
@@ -186,7 +194,20 @@
       <thead>
         <tr class="sticky top-0 text-left">
           <th width="15px" style="padding: 0px"></th>
-          <th width="30px"></th>
+          <th width="30px">
+            <div class="flex justify-center py-2 pl-2">
+              @if ([HQRole.Executive, HQRole.Administrator] | inRole | async) {
+                <input
+                  id="all_time_checkbox"
+                  title="Select All"
+                  [checked]="isAllChecked$ | async"
+                  [disabled]="isRemovingTimes"
+                  type="checkbox"
+                  (change)="toggleAllEntries($event)"
+                />
+              }
+            </div>
+          </th>
           <th
             scope="col"
             width="120px"
@@ -217,21 +238,27 @@
           <th
             width="190px"
             scope="col"
-            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 whitespace-nowrap"
+            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 cursor-pointer whitespace-nowrap"
+            [hq-sort-header]="sortColumn.ProjectName"
+            (click)="onSortClick(sortColumn.ProjectName)"
           >
             Project
           </th>
           <th
             width="120px"
             scope="col"
-            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 whitespace-nowrap"
+            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 cursor-pointer whitespace-nowrap"
+            [hq-sort-header]="sortColumn.ActivityName"
+            (click)="onSortClick(sortColumn.ActivityName)"
           >
             Activity
           </th>
           <th
             width="80px"
             scope="col"
-            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 whitespace-nowrap"
+            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 cursor-pointer whitespace-nowrap"
+            [hq-sort-header]="sortColumn.Task"
+            (click)="onSortClick(sortColumn.Task)"
           >
             Task
           </th>
@@ -245,9 +272,11 @@
             Hrs
           </th>
           <th
-            width="100px"
+            width="140px"
             scope="col"
-            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 min-w-[100px]"
+            class="bg-blue-900 border-steel-blue-600 border-y px-3 py-3 cursor-pointer min-w-[140px]"
+            [hq-sort-header]="sortColumn.HoursInvoiced"
+            (click)="onSortClick(sortColumn.HoursInvoiced)"
           >
             Invoice Hrs
           </th>
@@ -270,7 +299,7 @@
           hq-invoice-new-time-entry
           [chargeCodes]="invoiceDetailsService.chargeCodes$ | async"
           (hqInvoiceTimeChange)="upsertTime($event)"
-          class="sticky top-[39px] bg-black-alt border-spacing-0 border-separate text-left"
+          class="sticky top-[47px] bg-black-alt border-spacing-0 border-separate text-left"
         ></tr>
       }
       <!-- Invoice time entry list -->
@@ -300,7 +329,7 @@
             </td>
           </tr>
         } @else {
-          @for (time of times; track $index) {
+          @for (time of times; track time.id) {
             <tr
               class="even:bg-gray-850 odd:bg-black-alt {{
                 time.status === 1 ? 'text-gray-450' : 'text-gray-100'
@@ -318,7 +347,22 @@
                 }}
                 "
               ></td>
-              <td class="border-b border-black py-2 pl-2"></td>
+              <td class="border-b border-black py-2 pl-2">
+                <div class="flex justify-center">
+                  @if (
+                    [HQRole.Executive, HQRole.Administrator] | inRole | async
+                  ) {
+                    <input
+                      id="time_checkbox_{{ time.id }}"
+                      title="Select Entry"
+                      [checked]="isChecked(time.id)"
+                      [disabled]="isRemovingTimes"
+                      type="checkbox"
+                      (click)="updateTimeSelection(time)"
+                    />
+                  }
+                </div>
+              </td>
               <td class="border-b px-3 border-black py-2">
                 {{ time.staffName }}
               </td>
@@ -352,6 +396,9 @@
                   "
                   [value]="time.hoursInvoiced"
                   (change)="updateInvoicedHours(time, $event)"
+                  (focus)="
+                    $event.target.classList.remove('focus:border-red-700')
+                  "
                   type="number"
                   step="0.25"
                   min="0"
@@ -361,14 +408,19 @@
                 {{ time.description }}
               </td>
               <td class="border-b border-black px-3 py-2 justify-center">
-                <button
-                  type="button"
-                  class="h-[30px] px-2 py-2 rounded w-full"
-                  title="Delete Entry from Invoice"
-                  (click)="openRemoveTimeModal(time.id)"
-                >
-                  <i class="bi bi-trash text-red-600 hover:text-red-700"></i>
-                </button>
+                @if (
+                  [HQRole.Executive, HQRole.Administrator] | inRole | async
+                ) {
+                  <button
+                    type="button"
+                    [disabled]="isRemovingTimes"
+                    class="h-[30px] px-2 py-2 rounded w-full"
+                    title="Delete Entry from Invoice"
+                    (click)="openRemoveTimeModal(time.id)"
+                  >
+                    <i class="bi bi-trash text-red-600 hover:text-red-700"></i>
+                  </button>
+                }
               </td>
             </tr>
           }

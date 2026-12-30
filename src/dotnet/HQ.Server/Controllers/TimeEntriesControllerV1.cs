@@ -87,6 +87,52 @@ namespace HQ.Server.Controllers
                 .ToActionResult(new HQResultEndpointProfile());
         }
 
+        [Authorize(HQAuthorizationPolicies.Administrator)]
+        [HttpPost(nameof(AdminUpsertTimeV1))]
+        [ProducesResponseType<AdminUpsertTimeV1.Response>(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<ActionResult> AdminUpsertTimeV1([FromBody] AdminUpsertTimeV1.Request request, CancellationToken ct = default)
+        {
+            if (request.Id.HasValue)
+            {
+                var time = await _context.Times
+                    .AsNoTracking()
+                    .SingleOrDefaultAsync(t => t.Id == request.Id);
+
+                if (time == null)
+                {
+                    return NotFound();
+                }
+                time.Date = request.Date;
+                var authorizationResult = await _authorizationService
+                    .AuthorizeAsync(User, time, TimeEntryOperation.UpsertTime);
+
+                if (!authorizationResult.Succeeded)
+                {
+                    return Forbid();
+                }
+            }
+            else
+            {
+                if (!request.StaffId.HasValue)
+                {
+                    return Forbid();
+                }
+
+                var authorizationResult = await _authorizationService
+                    .AuthorizeAsync(User, new Time() { StaffId = request.StaffId.Value, Date = request.Date }, TimeEntryOperation.UpsertTime);
+
+                if (!authorizationResult.Succeeded)
+                {
+                    return Forbid();
+                }
+            }
+
+            return await _TimeEntryServiceV1.AdminUpsertTimeV1(request, ct)
+                .ToActionResult(new HQResultEndpointProfile());
+        }
+
         [Authorize(HQAuthorizationPolicies.Executive)]
         [HttpPost(nameof(CreateInvoicedTimeV1))]
         [ProducesResponseType(StatusCodes.Status201Created)]
@@ -147,6 +193,27 @@ namespace HQ.Server.Controllers
             }
 
             return await _TimeEntryServiceV1.UpsertTimeHoursInvoicedV1(request, ct)
+                .ToActionResult(new HQResultEndpointProfile());
+        }
+
+        [Authorize(HQAuthorizationPolicies.Executive)]
+        [HttpPost(nameof(UpsertTimeStatusUnsubmittedV1))]
+        [ProducesResponseType<UpsertTimeStatusUnsubmittedV1.Response>(StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<ActionResult> UpsertTimeStatusUnsubmittedV1([FromBody] UpsertTimeStatusUnsubmittedV1.Request request, CancellationToken ct = default)
+        {
+            var staffId = User.GetStaffId();
+            var staff = await _context.Staff
+                .AsNoTracking()
+                .SingleOrDefaultAsync(t => t.Id == staffId);
+
+            if (staff == null)
+            {
+                return NotFound();
+            }
+
+            return await _TimeEntryServiceV1.UpsertTimeStatusUnsubmittedV1(request, ct)
                 .ToActionResult(new HQResultEndpointProfile());
         }
 

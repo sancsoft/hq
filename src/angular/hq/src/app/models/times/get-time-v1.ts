@@ -31,6 +31,10 @@ export enum SortColumn {
   ProjectName = 6,
   Billable = 7,
   HoursApproved = 8,
+  ActivityName = 9,
+  Task = 10,
+  CreatedAt = 11,
+  HoursInvoiced = 12,
 }
 
 export interface GetTimeRecordV1 {

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading.Tasks;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using DocumentFormat.OpenXml.Spreadsheet;
 
@@ -65,7 +64,7 @@ public class QuoteServiceV1
                     _context.Quotes.Add(quote);
                 }
 
-                var latestQuoteNumber = await _context.Quotes.Where(t => t.Id != request.Id).MaxAsync((q) => q.QuoteNumber, ct);
+                var latestQuoteNumber = await _context.Quotes.Where(t => t.Id != request.Id).MaxAsync(q => (int?)q.QuoteNumber, ct) ?? 0;
                 var nextQuoteNumber = latestQuoteNumber + 1;
 
                 if (request.QuoteNumber.HasValue)
@@ -167,22 +166,29 @@ public class QuoteServiceV1
             HasProject = t.ChargeCode!.ProjectId != null
         });
 
-        var sortMap = new Dictionary<GetQuotesV1.SortColumn, string>()
-        {
-            { Abstractions.Quotes.GetQuotesV1.SortColumn.QuoteName, "Name" },
-            { Abstractions.Quotes.GetQuotesV1.SortColumn.QuoteNumber, "QuoteNumber" },
-            { Abstractions.Quotes.GetQuotesV1.SortColumn.ClientName, "ClientName" },
-            { Abstractions.Quotes.GetQuotesV1.SortColumn.ChargeCode, "ChargeCode" },
-            { Abstractions.Quotes.GetQuotesV1.SortColumn.Value, "Value" },
-            { Abstractions.Quotes.GetQuotesV1.SortColumn.Status, "Status" },
-            { Abstractions.Quotes.GetQuotesV1.SortColumn.Date, "Date" },
-        };
-
-        var sortProperty = sortMap[request.SortBy];
-
-        mapped = request.SortDirection == Abstractions.Enumerations.SortDirection.Asc ?
-            mapped.OrderBy(t => EF.Property<object>(t, sortProperty)) :
-            mapped.OrderByDescending(t => EF.Property<object>(t, sortProperty));
+        mapped = request.SortDirection == Abstractions.Enumerations.SortDirection.Asc
+            ? request.SortBy switch
+            {
+                Abstractions.Quotes.GetQuotesV1.SortColumn.QuoteName => mapped.OrderBy(t => t.Name.ToLower()),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.QuoteNumber => mapped.OrderBy(t => t.QuoteNumber),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.ClientName => mapped.OrderBy(t => t.ClientName.ToLower()),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.ChargeCode => mapped.OrderBy(t => t.ChargeCode!.ToLower()),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.Value => mapped.OrderBy(t => t.Value),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.Status => mapped.OrderBy(t => t.Status),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.Date => mapped.OrderBy(t => t.Date),
+                _ => mapped,
+            }
+            : request.SortBy switch
+            {
+                Abstractions.Quotes.GetQuotesV1.SortColumn.QuoteName => mapped.OrderByDescending(t => t.Name.ToLower()),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.QuoteNumber => mapped.OrderByDescending(t => t.QuoteNumber),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.ClientName => mapped.OrderByDescending(t => t.ClientName.ToLower()),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.ChargeCode => mapped.OrderByDescending(t => t.ChargeCode!.ToLower()),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.Value => mapped.OrderByDescending(t => t.Value),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.Status => mapped.OrderByDescending(t => t.Status),
+                Abstractions.Quotes.GetQuotesV1.SortColumn.Date => mapped.OrderByDescending(t => t.Date),
+                _ => mapped,
+            };
 
         if (request.Skip.HasValue)
         {
@@ -259,17 +265,16 @@ public class QuoteServiceV1
 
     public async Task<Result<ImportQuotesV1.Response>> ImportQuotesV1(ImportQuotesV1.Request request, CancellationToken ct = default)
     {
-        var conf = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var options = new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim,
-            MissingFieldFound = null,
-            HeaderValidated = null
+            FormatProvider = CultureInfo.InvariantCulture,
+            HasHeader = true,
+            TrimWhitespace = true,
         };
 
         await using var transaction = await _context.Database.BeginTransactionAsync(ct);
         using var reader = new StreamReader(request.File);
-        using var csv = new CsvReader(reader, conf);
+        using var csv = CsvReader.Create(reader, options, leaveOpen: false);
 
         var allQuotes = await _context.Quotes.ToListAsync(ct);
         var clientsByName = await _context.Clients.ToDictionaryAsync(t => t.Name.ToLower(), t => t.Id);

@@ -11,6 +11,7 @@ import {
   Output,
   SimpleChanges,
   ViewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
   FormControl,
@@ -42,6 +43,7 @@ import { GetProjectActivityRecordV1 } from '../../../../models/projects/get-proj
 import { GetDashboardTimeV1TimeForDateTimes } from '../../../../models/staff-dashboard/get-dashboard-time-v1';
 import { InvoiceDetaisService } from '../../../service/invoice-details.service';
 import { HQService } from '../../../../services/hq.service';
+import { TaskRequirement } from '../../../../enums/task-requirement';
 
 export interface HQInvoiceTimeChangeEvent {
   id?: string | null;
@@ -76,13 +78,13 @@ interface Form {
 
 @Component({
   selector: 'tr[hq-invoice-new-time-entry]',
-  standalone: true,
   imports: [
     CommonModule,
     ReactiveFormsModule,
     SelectInputOptionDirective,
     SelectInputComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './invoice-new-time-entry.component.html',
 })
 export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
@@ -99,6 +101,8 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
   class = 'even:bg-gray-850 odd:bg-black-alt';
 
   private destroyed$ = new Subject<void>();
+  private chargeCodeSelected = new Subject<void>();
+  private lastTaskRequirement = TaskRequirement.Disabled;
 
   chargeCodeToColor = chargeCodeToColor;
 
@@ -148,8 +152,9 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
   projectName$: Observable<string | null | undefined>;
   clientName$: Observable<string | null | undefined>;
   timeStatus = TimeStatus;
+  taskRequirement = TaskRequirement;
   filteredActivities$: Observable<GetProjectActivityRecordV1[]>;
-  requireTask$ = new BehaviorSubject<boolean>(false);
+  requireTask$ = new BehaviorSubject<TaskRequirement>(TaskRequirement.Disabled);
 
   constructor(
     public invoiceDetailsService: InvoiceDetaisService,
@@ -215,6 +220,59 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
       }),
       takeUntil(this.destroyed$),
     );
+
+    this.chargeCodeSelected
+      .pipe(
+        switchMap(() => this.filteredActivities$),
+        takeUntil(this.destroyed$),
+      )
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (activities) => {
+          const chargeCode = this.chargeCodes?.find(
+            (c) => c.id === this.form.value.chargeCodeId,
+          );
+          this.requireTask$.next(
+            chargeCode
+              ? (chargeCode.taskRequirement ?? TaskRequirement.Optional)
+              : TaskRequirement.Disabled,
+          );
+          if (activities.length === 0 && this.form.valid && this.form.dirty) {
+            this.hqInvoiceTimeChange.emit(this.form.value);
+            this.form.reset();
+            this.form.markAsPristine();
+          }
+        },
+        error: console.error,
+      });
+
+    this.requireTask$
+      .pipe(takeUntil(this.destroyed$))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (requirement) => {
+          this.lastTaskRequirement = requirement;
+          this.applyTaskState();
+        },
+        error: console.error,
+      });
+
+    this.form.controls.hours.valueChanges
+      .pipe(takeUntil(this.destroyed$))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (hours) => {
+          if (hours != null && hours > 0) {
+            this.form.controls.invoicedHours.setValue(
+              roundToNextQuarter(hours),
+              {
+                emitEvent: false,
+              },
+            );
+          }
+        },
+        error: console.error,
+      });
   }
 
   async onEnter(target: EventTarget | null) {
@@ -227,31 +285,33 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
   }
 
   async save() {
+    this.form.markAllAsTouched();
     if (this.form.valid && this.form.dirty) {
       this.hqInvoiceTimeChange.emit(this.form.value);
       this.form.reset();
       this.form.markAsPristine();
-      if (!this.form.value.id) {
-        this.hoursInput?.nativeElement?.focus();
-      }
+      this.form.markAsUntouched();
     }
   }
 
   async saveChargeCode() {
     if (this.form.value.chargeCodeId != null) {
-      console.log('Save charge code');
       const chargeCode = this.chargeCodes?.find(
         (c) => c.id === this.form.value.chargeCodeId,
       );
       const maxTimeEntryHours = chargeCode?.maximumTimeEntryHours ?? 4;
       this.setMaximumHours(maxTimeEntryHours);
-      // set requireTask to true if the charge code project requires a task
-      this.requireTask$.next(chargeCode?.requireTask ?? false);
+      this.requireTask$.next(
+        chargeCode
+          ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional)
+          : TaskRequirement.Disabled,
+      );
       const taskControl = this.form.controls.task;
-      if (chargeCode?.requireTask ?? false) {
+      if (chargeCode?.taskRequirement === TaskRequirement.Required) {
         taskControl.addValidators(Validators.required);
       } else {
         taskControl.removeValidators(Validators.required);
+        this.requireTask$.next(TaskRequirement.Disabled);
       }
       taskControl.updateValueAndValidity({ emitEvent: false });
       if (chargeCode) {
@@ -263,6 +323,7 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
           activityId: null,
         });
       } else {
+        this.requireTask$.next(TaskRequirement.Disabled);
         this.form.patchValue({
           clientId: null,
           projectId: null,
@@ -271,15 +332,17 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
           activityId: null,
         });
       }
+    } else {
+      this.requireTask$.next(TaskRequirement.Disabled);
+      this.form.patchValue({
+        clientId: null,
+        projectId: null,
+        clientName: null,
+        projectName: null,
+        activityId: null,
+      });
     }
-    if (this.form.valid && this.form.dirty) {
-      this.hqInvoiceTimeChange.emit(this.form.value);
-      this.form.reset();
-      this.form.markAsPristine();
-      if (!this.form.value.id) {
-        this.hoursInput?.nativeElement?.focus();
-      }
-    }
+    this.chargeCodeSelected.next();
   }
 
   ngOnChanges(changes: SimpleChanges) {
@@ -290,8 +353,11 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
         const chargeCode = this.chargeCodes?.find((t) => t.id === id);
         const maxTimeEntryHours = chargeCode?.maximumTimeEntryHours ?? 4;
         this.setMaximumHours(maxTimeEntryHours);
-        // set requireTask to true if the charge code project requires a task
-        this.requireTask$.next(chargeCode?.requireTask ?? false);
+        this.requireTask$.next(
+          chargeCode
+            ? (chargeCode?.taskRequirement ?? TaskRequirement.Optional)
+            : TaskRequirement.Disabled,
+        );
       }
       if (this.form.value.id) {
         // Force validation to run and highlight invalid fields red
@@ -330,7 +396,6 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
   }
 
   private setMaximumHours(maxTime?: number): void {
-    console.log(maxTime);
     const maxTimeEntry = maxTime ?? this.time?.maximumTimeEntryHours;
     if (maxTimeEntry !== undefined && maxTimeEntry !== null) {
       this.form.controls.hours.setValidators([
@@ -350,5 +415,21 @@ export class InvoiceNewTimeEntryComponent implements OnChanges, OnDestroy {
         emitEvent: false,
       });
     }
+  }
+
+  private applyTaskState(): void {
+    const task = this.form.controls.task;
+    if (this.lastTaskRequirement === TaskRequirement.Required) {
+      task.addValidators(Validators.required);
+      task.enable({ emitEvent: false });
+    } else if (this.lastTaskRequirement === TaskRequirement.Disabled) {
+      task.removeValidators(Validators.required);
+      task.disable({ emitEvent: false });
+    } else {
+      // Optional
+      task.removeValidators(Validators.required);
+      task.enable({ emitEvent: false });
+    }
+    task.updateValueAndValidity({ emitEvent: false });
   }
 }

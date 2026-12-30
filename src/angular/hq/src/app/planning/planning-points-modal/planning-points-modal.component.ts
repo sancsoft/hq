@@ -1,4 +1,4 @@
-/* eslint-disable rxjs-angular/prefer-async-pipe */
+/* eslint-disable rxjs-angular-x/prefer-async-pipe */
 import {
   ChangeDetectorRef,
   Component,
@@ -7,6 +7,7 @@ import {
   OnInit,
   QueryList,
   ViewChildren,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
 import {
@@ -18,24 +19,16 @@ import {
 import {
   CdkDropList,
   CdkDrag,
-  CdkDragPlaceholder,
   CdkDragDrop,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
-import { CommonModule } from '@angular/common';
+
 import { MonacoEditorModule } from 'ngx-monaco-editor-v2';
-import { HQMarkdownComponent } from '../../common/markdown/markdown.component';
 import { ButtonComponent } from '../../core/components/button/button.component';
-import { PanelComponent } from '../../core/components/panel/panel.component';
-import { StatDisplayComponent } from '../../core/components/stat-display/stat-display.component';
-import { StaffDashboardDateRangeComponent } from '../../staff-dashboard/staff-dashboard-date-range/staff-dashboard-date-range.component';
 import {
   PointForm,
   StaffDashboardPlanningPointComponent,
 } from '../../staff-dashboard/staff-dashboard-planning-point/staff-dashboard-planning-point.component';
-import { StaffDashboardPlanningComponent } from '../../staff-dashboard/staff-dashboard-planning/staff-dashboard-planning.component';
-import { StaffDashboardSearchFilterComponent } from '../../staff-dashboard/staff-dashboard-search-filter/staff-dashboard-search-filter.component';
-import { StaffDashboardTimeEntryComponent } from '../../staff-dashboard/staff-dashboard-time-entry/staff-dashboard-time-entry.component';
 import {
   BehaviorSubject,
   firstValueFrom,
@@ -54,6 +47,7 @@ import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { HQService } from '../../services/hq.service';
 import { ModalService } from '../../services/modal.service';
 import { ToastService } from '../../services/toast.service';
+import { APIError } from '../../errors/apierror';
 
 export interface DialogData {
   title: string;
@@ -62,24 +56,15 @@ export interface DialogData {
 }
 @Component({
   selector: 'hq-planning-points-modal',
-  standalone: true,
   imports: [
-    CommonModule,
     ReactiveFormsModule,
-    StaffDashboardTimeEntryComponent,
-    StaffDashboardSearchFilterComponent,
-    StaffDashboardDateRangeComponent,
-    StatDisplayComponent,
-    PanelComponent,
+    StaffDashboardPlanningPointComponent,
     MonacoEditorModule,
-    HQMarkdownComponent,
     CdkDropList,
     CdkDrag,
-    CdkDragPlaceholder,
-    StaffDashboardPlanningPointComponent,
     ButtonComponent,
-    StaffDashboardPlanningComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './planning-points-modal.component.html',
 })
 export class PlanningPointsModalComponent implements OnInit, OnDestroy {
@@ -163,7 +148,7 @@ export class PlanningPointsModalComponent implements OnInit, OnDestroy {
     });
   }
 
-  async upsertPoints() {
+  async upsertPoints(): Promise<boolean> {
     try {
       const date = this.data.date;
       const staffId = this.data.staffId;
@@ -185,8 +170,15 @@ export class PlanningPointsModalComponent implements OnInit, OnDestroy {
 
       // Trigger the refresh of planning points
       this.planningPointsRequestTrigger$.next();
+      return true;
     } catch (error) {
       console.error('Error upserting planning points:', error);
+      if (error instanceof APIError) {
+        this.toastService.show('Error', error.errors.join('\n'));
+      } else {
+        this.toastService.show('Error', 'An unexpected error has occurred.');
+      }
+      return false;
     }
   }
 
@@ -206,10 +198,13 @@ export class PlanningPointsModalComponent implements OnInit, OnDestroy {
         next: (records) => {
           this.chargeCodes = records;
         },
+        error: console.error,
       });
   }
   async savePointsAction() {
-    await this.upsertPoints();
-    this.dialogRef.close(true);
+    const success = await this.upsertPoints();
+    if (success) {
+      this.dialogRef.close(true);
+    }
   }
 }

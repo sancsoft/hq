@@ -2,8 +2,13 @@ import { PsrRefreshService } from './../Services/psr-refresh.service';
 import { SelectInputOptionDirective } from './../../core/directives/select-input-option.directive';
 import { HQConfirmationModalService } from './../../common/confirmation-modal/services/hq-confirmation-modal-service';
 import { HQSnackBarService } from './../../common/hq-snack-bar/services/hq-snack-bar-service';
-import { PsrDetailsHeaderComponent } from './../psr-details-header/psr-details-header.component';
-import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
+import {
+  Component,
+  HostListener,
+  OnInit,
+  OnDestroy,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { SortDirection } from '../../models/common/sort-direction';
 import {
   GetPSRTimeRecordV1,
@@ -33,20 +38,19 @@ import { HQService } from '../../services/hq.service';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { SortIconComponent } from '../../common/sort-icon/sort-icon.component';
-import { PsrSearchFilterComponent } from '../psr-search-filter/psr-search-filter.component';
 import { GetChargeCodeRecordV1 } from '../../models/charge-codes/get-chargecodes-v1';
 import { FormsModule } from '@angular/forms';
 import { PsrService } from '../psr-service';
 import { ModalService } from '../../services/modal.service';
 import { GetProjectActivityRecordV1 } from '../../models/projects/get-project-activity-v1';
 import { ToastService } from '../../services/toast.service';
-import { InRolePipe } from '../../pipes/in-role.pipe';
 import { HQRole } from '../../enums/hqrole';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { roundToNextQuarter } from '../../common/functions/round-to-next-quarter';
 import { SelectInputComponent } from '../../core/components/select-input/select-input.component';
 import { TimeStatus } from '../../enums/time-status';
 import { ButtonState } from '../../enums/button-state';
+import { TaskRequirement } from '../../enums/task-requirement';
 
 export interface ChargeCodeViewModel {
   id: string;
@@ -55,18 +59,15 @@ export interface ChargeCodeViewModel {
 
 @Component({
   selector: 'hq-psrtime-list',
-  standalone: true,
   imports: [
     CommonModule,
-    PsrDetailsHeaderComponent,
     SortIconComponent,
-    PsrSearchFilterComponent,
     FormsModule,
-    InRolePipe,
     SelectInputOptionDirective,
     SelectInputComponent,
   ],
   styleUrls: ['./psrtime-list.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './psrtime-list.component.html',
 })
 export class PSRTimeListComponent implements OnInit, OnDestroy {
@@ -92,12 +93,17 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
   lastSelectedTime$ = new BehaviorSubject<string | null>(null);
   shiftKey$ = new BehaviorSubject<boolean>(false);
 
-  requireTask$: Observable<boolean> = this.projectId$.pipe(
+  requireTask$: Observable<TaskRequirement> = this.projectId$.pipe(
     filter((id): id is string => id != null),
     switchMap((id) =>
       this.hqService
         .getProjectsV1({ id })
-        .pipe(map((response) => response.records[0]?.requireTask ?? false)),
+        .pipe(
+          map(
+            (response) =>
+              response.records[0]?.taskRequirement ?? TaskRequirement.Optional,
+          ),
+        ),
     ),
     shareReplay({ bufferSize: 1, refCount: false }),
   );
@@ -105,6 +111,7 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
   sortDirection = SortDirection;
   timeStatus = TimeStatus;
   HQRole = HQRole;
+  taskRequirement = TaskRequirement;
 
   acceptButtonState = ButtonState.Enabled;
   acceptAllButtonState = ButtonState.Enabled;
@@ -172,7 +179,7 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     );
 
     // TODO: Refactor this
-    // eslint-disable-next-line rxjs-angular/prefer-async-pipe
+    // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
     apiResponse$.pipe(first(), takeUntil(this.destroy)).subscribe({
       next: (response) => {
         psrService.staffMembers$.next(response.staff);
@@ -201,11 +208,10 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     );
 
     // TODO: Refactor this
-    // eslint-disable-next-line rxjs-angular/prefer-async-pipe
+    // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
     ProjectActivitiesResponse$.pipe(first(), takeUntil(this.destroy)).subscribe(
       {
         next: (response) => {
-          console.log(response);
           psrService.projectActivities$.next(response.records);
           this.projectActivities$.next(response.records);
         },
@@ -281,7 +287,7 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
         }
       }),
     );
-    // eslint-disable-next-line rxjs-angular/prefer-async-pipe
+    // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
     this.time$.pipe(take(1), takeUntil(this.destroy)).subscribe({
       next: (t) => {
         this.originalTimes = JSON.parse(JSON.stringify(t));
@@ -307,7 +313,7 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
       this.shiftKey$.next(event.shiftKey);
     }
   }
-  @HostListener('window:blur', ['$event'])
+  @HostListener('window:blur')
   onBlur() {
     this.shiftKey$.next(false);
   }
@@ -338,16 +344,14 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     }
 
     if (shift) {
-      let startRowTimeIndex = 0;
-      let endRowTimeIndex = 0;
       const timeIds = await firstValueFrom(this.timeIds$);
       const indexForShiftTime = timeIds.indexOf(timeId);
       const indexesOfSelectedTimes = selected.map((t) => timeIds.indexOf(t));
-      startRowTimeIndex = Math.min(
+      const startRowTimeIndex = Math.min(
         Math.min(...indexesOfSelectedTimes),
         indexForShiftTime,
       );
-      endRowTimeIndex = Math.max(
+      const endRowTimeIndex = Math.max(
         Math.max(...indexesOfSelectedTimes),
         indexForShiftTime,
       );
@@ -442,12 +446,14 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
       await firstValueFrom(
         this.modalService.alert('Error', 'Please Enter a description'),
       );
-      // TODO: Alert the users
       return;
     }
     const chargecodeId = await firstValueFrom(
       this.chargeCodes$.pipe(
-        map((c) => c.find((x) => x.code == time.chargeCode)?.id),
+        map(
+          (c) =>
+            c.find((x) => x.code == time.chargeCode)?.id ?? time.chargeCodeId,
+        ),
       ),
     );
 
@@ -469,6 +475,8 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
 
   async updateTask(timeId: string, event: Event) {
     const task = (event.target as HTMLInputElement).value;
+    const requireTask =
+      (await firstValueFrom(this.requireTask$)) ?? TaskRequirement.Optional;
     const psrId = await firstValueFrom(this.psrId$);
     const time = await firstValueFrom(
       this.time$.pipe(map((times) => times.find((x) => x.id == timeId))),
@@ -477,7 +485,7 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     if (!time) {
       return;
     }
-    if (task.length < 1) {
+    if (requireTask === TaskRequirement.Required && task.length < 1) {
       await firstValueFrom(
         this.modalService.alert('Error', 'Please Enter a task'),
       );
@@ -485,7 +493,10 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     }
     const chargecodeId = await firstValueFrom(
       this.chargeCodes$.pipe(
-        map((c) => c.find((x) => x.code == time.chargeCode)?.id),
+        map(
+          (c) =>
+            c.find((x) => x.code == time.chargeCode)?.id ?? time.chargeCodeId,
+        ),
       ),
     );
 
@@ -493,7 +504,7 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
       projectStatusReportId: psrId,
       timeId: timeId,
       billableHours: time.billableHours,
-      task: task,
+      task: task.length > 0 ? task : null,
       notes: time.description,
       chargeCodeId: chargecodeId,
       activityId: time.activityId,
@@ -609,7 +620,10 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     }
     const chargecodeId = await firstValueFrom(
       this.chargeCodes$.pipe(
-        map((c) => c.find((x) => x.code == time.chargeCode)?.id),
+        map(
+          (c) =>
+            c.find((x) => x.code == time.chargeCode)?.id ?? time.chargeCodeId,
+        ),
       ),
     );
 
@@ -651,7 +665,10 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     }
     const chargecodeId = await firstValueFrom(
       this.chargeCodes$.pipe(
-        map((c) => c.find((x) => x.code == time.chargeCode)?.id),
+        map(
+          (c) =>
+            c.find((x) => x.code == time.chargeCode)?.id ?? time.chargeCodeId,
+        ),
       ),
     );
 
@@ -700,7 +717,6 @@ export class PSRTimeListComponent implements OnInit, OnDestroy {
     const notes = await firstValueFrom(
       this.modalService.prompt('Enter Notes', '', time?.rejectionNotes),
     );
-    console.log(notes);
     // if (actionTaken != true) {
     //   this.refresh$.next();
     //   return;

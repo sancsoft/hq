@@ -1,34 +1,29 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
-import { GetPSRRecordV1, SortColumn } from '../../../models/PSR/get-PSR-v1';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import {
-  ActivatedRoute,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+  GetPSRRecordV1,
+  GetPSRRequestV1,
+  SortColumn,
+} from '../../../models/PSR/get-PSR-v1';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HQService } from '../../../services/hq.service';
 import {
   BehaviorSubject,
   Observable,
   combineLatest,
+  tap,
+  finalize,
   map,
   switchMap,
 } from 'rxjs';
 import { SortDirection } from '../../../models/common/sort-direction';
 import { SortIconComponent } from '../../../common/sort-icon/sort-icon.component';
+import { ProjectDetailsSearchService } from '../project-details-search.service';
 
 @Component({
   selector: 'hq-project-psr-list',
-  standalone: true,
-  imports: [
-    CommonModule,
-    RouterOutlet,
-    RouterLink,
-    RouterLinkActive,
-    SortIconComponent,
-  ],
+  imports: [CommonModule, RouterLink, SortIconComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './project-psr-list.component.html',
 })
 export class ProjectPsrListComponent {
@@ -38,6 +33,7 @@ export class ProjectPsrListComponent {
   sortDirection$: BehaviorSubject<SortDirection>;
   psrId$: Observable<string | null>;
 
+  loading = new BehaviorSubject<boolean>(true);
   sortColumn = SortColumn;
   sortDirection = SortDirection;
 
@@ -45,6 +41,7 @@ export class ProjectPsrListComponent {
     private router: Router,
     private route: ActivatedRoute,
     private hqService: HQService,
+    private searchService: ProjectDetailsSearchService,
   ) {
     this.sortOption$ = new BehaviorSubject<SortColumn>(SortColumn.StartDate);
     this.sortDirection$ = new BehaviorSubject<SortDirection>(SortDirection.Asc);
@@ -55,11 +52,27 @@ export class ProjectPsrListComponent {
       projectId: this.projectId$,
       sortBy: this.sortOption$,
       sortDirection: this.sortDirection$,
+      weekOf: this.searchService.selectedWeekDateString$,
     });
     const apiResponse$ = request$.pipe(
-      switchMap((request) => this.hqService.getPSRV1(request)),
+      switchMap(({ projectId, sortBy, sortDirection, weekOf }) => {
+        const params: Partial<GetPSRRequestV1> = {
+          projectId,
+          sortBy,
+          sortDirection,
+        };
+        if (weekOf) {
+          params.startDate = weekOf as unknown as Date;
+          params.endDate = weekOf as unknown as Date;
+        }
+        return this.hqService.getPSRV1(params);
+      }),
+      finalize(() => this.loading.next(false)),
     );
-    this.PSRWorkWeeks = apiResponse$.pipe(map((response) => response.records));
+    this.PSRWorkWeeks = apiResponse$.pipe(
+      tap(() => this.loading.next(true)),
+      map((response) => response.records),
+    );
   }
   onSortClick(sortColumn: SortColumn) {
     if (this.sortOption$.value == sortColumn) {

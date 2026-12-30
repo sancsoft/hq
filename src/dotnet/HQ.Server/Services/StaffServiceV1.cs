@@ -2,7 +2,6 @@
 using System.Globalization;
 
 using CsvHelper;
-using CsvHelper.Configuration;
 
 using FluentResults;
 
@@ -63,6 +62,7 @@ public class StaffServiceV1
                 staff.FirstName = request.FirstName;
                 staff.LastName = request.LastName;
                 staff.Email = request.Email;
+                staff.TimeEntryCutoffDate = request.TimeEntryCutOffDate;
 
                 await _context.SaveChangesAsync(ct);
                 if (request.CreateUser)
@@ -207,31 +207,42 @@ public class StaffServiceV1
             HrsThisMonth = t.Times.Where(x => x.StaffId == t.Id && x.Date >= startMonthDate && x.Date <= endMonthDate).Sum(y => y.Hours),
             FirstName = t.FirstName,
             LastName = t.LastName,
-            Email = t.Email
+            Email = t.Email,
+            TimeEntryCutoffDate = t.TimeEntryCutoffDate
         });
 
 
-        var sortMap = new Dictionary<GetStaffV1.SortColumn, string>()
-        {
-            { Abstractions.Staff.GetStaffV1.SortColumn.Name, "Name" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.FirstName, "FirstName" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.Hrs, "Hrs" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.BillableHrs, "BillableHrs" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.Jurisdiciton, "Jurisdiciton" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.Status, "Status" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.LastName, "LastName" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.StartDate, "StartDate" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.EndDate, "EndDate" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.VacationHours, "VacationHours" },
-            { Abstractions.Staff.GetStaffV1.SortColumn.WorkHours, "WorkHours" },
-
-        };
-
-        var sortProperty = sortMap[request.SortBy];
-
-        mapped = request.SortDirection == SortDirection.Asc ?
-            mapped.OrderBy(t => EF.Property<object>(t, sortProperty)) :
-            mapped.OrderByDescending(t => EF.Property<object>(t, sortProperty));
+        mapped = request.SortDirection == SortDirection.Asc
+            ? request.SortBy switch
+            {
+                Abstractions.Staff.GetStaffV1.SortColumn.Name => mapped.OrderBy(t => t.Name.ToLower()),
+                Abstractions.Staff.GetStaffV1.SortColumn.FirstName => mapped.OrderBy(t => t.FirstName!.ToLower()),
+                Abstractions.Staff.GetStaffV1.SortColumn.LastName => mapped.OrderBy(t => t.LastName!.ToLower()),
+                Abstractions.Staff.GetStaffV1.SortColumn.StartDate => mapped.OrderBy(t => t.StartDate),
+                Abstractions.Staff.GetStaffV1.SortColumn.EndDate => mapped.OrderBy(t => t.EndDate),
+                Abstractions.Staff.GetStaffV1.SortColumn.WorkHours => mapped.OrderBy(t => t.WorkHours),
+                Abstractions.Staff.GetStaffV1.SortColumn.VacationHours => mapped.OrderBy(t => t.VacationHours),
+                Abstractions.Staff.GetStaffV1.SortColumn.Hrs => mapped.OrderBy(t => t.Hrs),
+                Abstractions.Staff.GetStaffV1.SortColumn.BillableHrs => mapped.OrderBy(t => t.BillableHrs),
+                Abstractions.Staff.GetStaffV1.SortColumn.Status => mapped.OrderBy(t => t.Status!.ToLower()),
+                Abstractions.Staff.GetStaffV1.SortColumn.Jurisdiciton => mapped.OrderBy(t => t.Jurisdiciton),
+                _ => mapped,
+            }
+            : request.SortBy switch
+            {
+                Abstractions.Staff.GetStaffV1.SortColumn.Name => mapped.OrderByDescending(t => t.Name.ToLower()),
+                Abstractions.Staff.GetStaffV1.SortColumn.FirstName => mapped.OrderByDescending(t => t.FirstName!.ToLower()),
+                Abstractions.Staff.GetStaffV1.SortColumn.LastName => mapped.OrderByDescending(t => t.LastName!.ToLower()),
+                Abstractions.Staff.GetStaffV1.SortColumn.StartDate => mapped.OrderByDescending(t => t.StartDate),
+                Abstractions.Staff.GetStaffV1.SortColumn.EndDate => mapped.OrderByDescending(t => t.EndDate),
+                Abstractions.Staff.GetStaffV1.SortColumn.WorkHours => mapped.OrderByDescending(t => t.WorkHours),
+                Abstractions.Staff.GetStaffV1.SortColumn.VacationHours => mapped.OrderByDescending(t => t.VacationHours),
+                Abstractions.Staff.GetStaffV1.SortColumn.Hrs => mapped.OrderByDescending(t => t.Hrs),
+                Abstractions.Staff.GetStaffV1.SortColumn.BillableHrs => mapped.OrderByDescending(t => t.BillableHrs),
+                Abstractions.Staff.GetStaffV1.SortColumn.Status => mapped.OrderByDescending(t => t.Status!.ToLower()),
+                Abstractions.Staff.GetStaffV1.SortColumn.Jurisdiciton => mapped.OrderByDescending(t => t.Jurisdiciton),
+                _ => mapped,
+            };
 
         if (request.Skip.HasValue)
         {
@@ -253,19 +264,32 @@ public class StaffServiceV1
         return response;
     }
 
+    public async Task<Result<UpsertStaffTimeEntryCutOffDateV1.Response>> UpsertStaffTimeEntryCutOffDateV1(UpsertStaffTimeEntryCutOffDateV1.Request request, CancellationToken ct = default)
+    {
+        var staff = await _context.Staff.FindAsync(request.Id);
+        if (staff == null)
+        {
+            return Result.Fail("Staff does not exist.");
+        }
+
+        staff.TimeEntryCutoffDate = request.TimeEntryCutOffDate;
+
+        await _context.SaveChangesAsync(ct);
+        return Result.Ok(new UpsertStaffTimeEntryCutOffDateV1.Response() { Id = staff.Id });
+    }
+
     public async Task<Result<ImportStaffV1.Response>> ImportStaffV1(ImportStaffV1.Request request, CancellationToken ct = default)
     {
-        var conf = new CsvConfiguration(CultureInfo.InvariantCulture)
+        var options = new CsvReaderOptions
         {
-            HasHeaderRecord = true,
-            TrimOptions = TrimOptions.Trim,
-            MissingFieldFound = null,
-            HeaderValidated = null
+            FormatProvider = CultureInfo.InvariantCulture,
+            HasHeader = true,
+            TrimWhitespace = true,
         };
 
         await using var transaction = await _context.Database.BeginTransactionAsync(ct);
         using var reader = new StreamReader(request.File);
-        using var csv = new CsvReader(reader, conf);
+        using var csv = CsvReader.Create(reader, options, leaveOpen: false);
 
         var allStaff = await _context.Staff.ToListAsync(ct);
         var staffById = allStaff.ToDictionary(t => t.Id);

@@ -1,7 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CoreModule } from '../../../../core/core.module';
-import { firstValueFrom, map, Observable, Subject, takeUntil } from 'rxjs';
+import {
+  firstValueFrom,
+  map,
+  Observable,
+  Subject,
+  takeUntil,
+  BehaviorSubject,
+  combineLatest,
+} from 'rxjs';
 import { GetClientRecordV1 } from '../../../../models/clients/get-client-v1';
 import { GetChargeCodeRecordV1 } from '../../../../models/charge-codes/get-chargecodes-v1';
 import { HQService } from '../../../../services/hq.service';
@@ -17,13 +25,8 @@ import { BaseListService } from '../../../../core/services/base-list.service';
 import { TimeListService } from '../../../../times/time-list/TimeList.service';
 import { HQRole } from '../../../../enums/hqrole';
 import { InRolePipe } from '../../../../pipes/in-role.pipe';
-import { roundToNextQuarter } from '../../../../common/functions/round-to-next-quarter';
-import {
-  AddTimesToInvoiceRequestV1,
-  AddTimeToInvoiceRequestV1,
-} from '../../../../models/times/add-time-to-invoice-v1';
+import { AddTimesToInvoiceRequestV1 } from '../../../../models/times/add-time-to-invoice-v1';
 import { ToastService } from '../../../../services/toast.service';
-import { ModalService } from '../../../../services/modal.service';
 import { InvoiceTimeSearchFilterComponent } from '../invoice-time-search-filter/invoice-time-search-filter.component';
 
 interface InvoiceTimeEntry {
@@ -33,7 +36,6 @@ interface InvoiceTimeEntry {
 
 @Component({
   selector: 'hq-invoice-add-time',
-  standalone: true,
   imports: [
     CommonModule,
     CoreModule,
@@ -47,6 +49,7 @@ interface InvoiceTimeEntry {
       useExisting: TimeListService,
     },
   ],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './invoice-add-time.component.html',
 })
 export class InvoiceAddTimeComponent implements OnDestroy {
@@ -64,6 +67,9 @@ export class InvoiceAddTimeComponent implements OnDestroy {
   currentClient$: Observable<GetClientRecordV1>;
   chargeCodes?: Array<GetChargeCodeRecordV1>;
 
+  private selectionTrigger$ = new BehaviorSubject<void>(undefined);
+  isAllChecked$: Observable<boolean>;
+
   selectedTimes: Map<string, number> = new Map<string, number>();
   selectedHrs: number = 0;
   addBtnDisabled: boolean = true;
@@ -75,9 +81,22 @@ export class InvoiceAddTimeComponent implements OnDestroy {
     private router: Router,
     private route: ActivatedRoute,
     private toastService: ToastService,
-    private modalService: ModalService,
   ) {
     this.invoiceDetailsService.invoiced$.next(false);
+    this.invoiceDetailsService.sortOption$
+      .pipe(takeUntil(this.destroy))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (v) => this.timeService.sortOption$.next(v),
+        error: console.error,
+      });
+    this.invoiceDetailsService.sortDirection$
+      .pipe(takeUntil(this.destroy))
+      // eslint-disable-next-line rxjs-angular-x/prefer-async-pipe
+      .subscribe({
+        next: (v) => this.timeService.sortDirection$.next(v),
+        error: console.error,
+      });
     this.invoice$ = this.invoiceDetailsService.invoice$.pipe(
       map((invoice) => invoice),
       takeUntil(this.destroy),
@@ -107,10 +126,25 @@ export class InvoiceAddTimeComponent implements OnDestroy {
         return t;
       }),
     );
+
+    this.isAllChecked$ = combineLatest([
+      this.times$,
+      this.selectionTrigger$,
+    ]).pipe(
+      map(([entries]) => {
+        if (Array.isArray(entries) && entries.length > 0) {
+          return entries.every((time: InvoiceTimeEntry) =>
+            this.isChecked(time.record.id),
+          );
+        }
+        return false;
+      }),
+    );
   }
 
   updateTimeSelection(time: GetTimeRecordV1) {
-    const hrs = time.hoursInvoiced ?? time.hoursApproved ?? time.hours;
+    const hrs = this.invoiceHrs(time);
+
     if (
       (document.getElementById('time_checkbox_' + time.id) as HTMLInputElement)
         .checked
@@ -125,40 +159,54 @@ export class InvoiceAddTimeComponent implements OnDestroy {
         this.addBtnDisabled = true;
       }
     }
+    this.selectionTrigger$.next();
   }
 
-  async updateInvoicedHours(time: GetTimeRecordV1, event: Event) {
-    const invoicedHours = (event.target as HTMLInputElement).value;
-    const roundedInvoicedHours = roundToNextQuarter(invoicedHours);
+  toggleAllEntries(event: Event): void {
+    const shouldSelectAll = (event.target as HTMLInputElement).checked;
 
-    if (!time || invoicedHours == '') {
-      await firstValueFrom(
-        this.modalService.alert(
-          'Error',
-          'Please Add a time to your invoiced hours',
-        ),
-      );
-      return;
-    }
+    firstValueFrom(this.times$)
+      .then((entries: InvoiceTimeEntry[]) => {
+        if (!Array.isArray(entries)) return;
 
-    const request = {
-      id: time.id,
-      hoursInvoiced: roundedInvoicedHours,
-    };
-    //  Call API
-    const newTime = await firstValueFrom(
-      this.hqService.upsertTimeHoursInvoicedV1(request),
-    );
-    if (this.selectedTimes.has(newTime.id)) {
-      this.selectedTimes.set(newTime.id, newTime.hoursInvoiced);
-      let hrsSum = 0;
-      this.selectedTimes.forEach((t) => {
-        hrsSum += t;
-        console.log(hrsSum);
+        entries.forEach((time: InvoiceTimeEntry) => {
+          const t = time.record;
+          const hrs = this.invoiceHrs(t);
+
+          if (shouldSelectAll) {
+            this.selectedTimes.set(t.id, hrs);
+          } else {
+            this.selectedTimes.delete(t.id);
+          }
+        });
+
+        this.recalculateInvoiceTotals();
+
+        this.selectionTrigger$.next();
+      })
+      .catch((err: unknown) => {
+        console.error('Failed to resolve times stream:', err);
       });
-      this.selectedHrs = hrsSum;
+  }
+
+  private invoiceHrs(time: GetTimeRecordV1): number {
+    return time.hoursInvoiced ?? time.hoursApproved ?? time.hours;
+  }
+
+  private recalculateInvoiceTotals(): void {
+    let totalHrs = 0;
+
+    this.selectedTimes.forEach((hrsValue: number) => {
+      totalHrs += hrsValue;
+    });
+
+    this.selectedHrs = totalHrs;
+
+    if (this.selectedTimes.size >= 1) {
+      this.addBtnDisabled = false;
+    } else {
+      this.addBtnDisabled = true;
     }
-    this.toastService.show('Updated', 'Invoiced hours have been updated.');
   }
 
   isChecked(id: string) {
@@ -177,14 +225,8 @@ export class InvoiceAddTimeComponent implements OnDestroy {
     if (invoiceId) {
       const request: AddTimesToInvoiceRequestV1 = {
         invoiceId: invoiceId,
-        timeEntries: new Array<AddTimeToInvoiceRequestV1>(),
+        ids: Array.from(this.selectedTimes.keys()),
       };
-      this.selectedTimes.forEach((hrs, t) => {
-        request.timeEntries.push({
-          id: t,
-          hoursInvoiced: hrs,
-        });
-      });
 
       try {
         await firstValueFrom(this.hqService.addTimesToInvoiceV1(request));
@@ -192,7 +234,7 @@ export class InvoiceAddTimeComponent implements OnDestroy {
         await this.router.navigate(['../'], {
           relativeTo: this.route,
         });
-      } catch (err) {
+      } catch {
         this.toastService.show('Error', 'An unexpected error occurred.');
       }
     }

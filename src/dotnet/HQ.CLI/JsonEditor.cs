@@ -9,8 +9,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
-using CsvHelper;
-
 using FluentResults;
 
 using Microsoft.Extensions.FileProviders;

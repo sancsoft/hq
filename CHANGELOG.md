@@ -7,25 +7,175 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-12-29
+
+### Changed
+
+- **PSR Time Accept Performance** — Accepting PSR time now uses a single set-based update instead of loading and updating each entry individually
+  - Status, date, and charge-code filtering happens in the database query instead of in memory
+  - Accepting behavior is unchanged: only Submitted, Resubmitted, and Unsubmitted entries in the PSR period are accepted, and manually set approved hours are preserved
+
+## [0.6.9] - 2026-12-29
+
+### Changed
+
+- **Bulk Add Time to Invoice** — Bulk adding time now assigns invoiced hours on the server and sends only the selected IDs
+  - `HoursInvoiced` is set from approved hours, falling back to entered hours, when not already set
+  - The per-entry hours update call from the selection page is removed
+  - Removing time from an invoice no longer clears `HoursInvoiced`, so re-adding it preserves an edited value
+
+## [0.6.8] - 2026-12-29
+
+### Fixed
+
+- List refresh on load — Charge code, client, holiday, PSR, and staff lists now refresh when the page loads instead of showing stale data
+
+## [0.6.7] - 2026-12-29
+
+### Added
+
+- **Disable Recurring Email Jobs** — New `Server:DisableRecurringEmailJobs` config option (default `false`) stops the recurring staff reminder emails and the weekly staff-hours report, while leaving non-email recurring jobs and user-triggered emails unaffected
+
+## [0.6.6] - 2026-12-29
+
+### Added
+
+- **Project Task Requirement** — Projects now set tasks to Disabled, Optional, or Required, replacing the previous Require Task on/off flag
+  - Existing projects default to Optional
+  - The task field is disabled when tasks are Disabled and only validated as required when tasks are Required, across the timesheet, admin time forms, and PSR time list
+- **Invoice Management Updates** —
+  - Invoice create and edit forms now only require a client and invoice number (date defaults to today on create); Total and Total Approved Hours are calculated from the invoice's time entries instead of being entered manually, and creating an invoice redirects to its time page
+  - Invoice list shows Invoiced Hours, sorts by date descending by default, and uses deterministic secondary sorts; totals are calculated from associated time entries
+  - Invoice Hrs on the add time page is read-only and auto-populates from the invoiced, approved, or entered hours shown in the Invoice Hrs column, with sorting by invoice hours and newly created entries appearing at the top
+- **Admin Time Upsert Endpoint** — Separate administrator-only endpoint for creating and editing time entries with an explicit status
+- **Framework-Aware NuGet Update Script** — `src/dotnet/update-packages.cs` replaces `update-packages.sh` and updates packages to the newest version that supports the project's target framework instead of blindly moving to the latest version
+
+### Changed
+
+- Package and GitHub Actions updates
+- CsvHelper 34 migration — CSV imports, exports, and the time export were migrated to CsvHelper 34's record-map API, preserving existing import and export behavior
+- **New HQ Logo** — New logo used in the site header, favicon, email templates, and Keycloak login/account themes; README expanded with the logo, CI/CD badges, and project overview
+- PSR tab on the project details page renamed to "PSR Time"; loading and "No records found" states added to the PSR week and PSR time tables, and a "No matching records found" row is shown when search or filter results return zero
+- Table and header polish — Dates no longer wrap in table lists, active navigation links are bold, and the sign out button is full width in the header
+
+### Fixed
+
+- **Bulk Removal of Time from Invoices** — Removing multiple time entries from an invoice now works reliably and reports an error if any selected entry is missing or was not invoiced
+- **Time Status Clobbered on Edit** — Staff time create and edit no longer overwrite the entry's status; only the admin time endpoint changes status
+- **Missing Required Task or Activity on Submit** — Submitting time entries missing a required task or activity now fails with a clear error instead of silently skipping those entries
+- Invoice add time — Selected hours now use the invoiced/approved/hours value shown in the Invoice Hrs column, and the required red highlight is cleared after a new time entry is successfully submitted
+- "Invoice already exists" error now clears after the invoice is updated successfully
+- Validation error message no longer remains on the input fields after an activity is successfully created
+
+## [0.6.5] - 2026-09-17
+
+### Fixed
+
+- **Closed Charge Code Handling** — Charge codes for closed projects (inactive) are now handled gracefully
+  - Timesheet, planning points, and PSR time entries display the charge code even when it is no longer in the active charge code list
+  - Time entries cannot be submitted and plans cannot be saved when the assigned charge code is inactive, with a clear error
+  - Editing a PSR time entry no longer clears the charge code when it cannot be resolved from the active list
+  - Plan save failures show an error toast and keep the dialog open until the save succeeds
+
+### Added
+
+- **Invoice Time Management** —
+  - Bulk delete of time entries from an invoice (select all and per-row checkboxes with a Remove Time button)
+  - Sorting by project, activity, and task on the invoice add time page
+  - Toast notifications on invoice create/edit; save button disabled until the form is modified
+  - Invoiced hours updates reflected in the invoice total without a full page refresh
+- **Project Details Search** — PSR week of date picker and PSR time search on the project details page
+- "No records found" text on project activity and roster tables
+
+### Changed
+
+- Case insensitive sorting — String sorts on list APIs now use a case insensitive `ToLower` approach instead of `EF.Property`
+- PM Report and PSR tabs on the project details page are disabled until a weekly PSR record is selected
+
+### Fixed
+
+- Pagination breaking when changing filters on the PSR list and time list while on a page beyond the new result count (filters now reset to the first page)
+- 25 per page table option now correctly selects 25 items
+- Add activity and add staff member forms on the project view page — partner role can now submit
+- Form validation on the staff dropdown of the new time record row on invoice details
+
+## [0.6.4] - 2026-09-17
+
+### Added
+
+- **SMTP2GO Email Service** — New email provider that sends via the SMTP2GO API using an API key
+
+## [0.6.3] - 2026-08-11
+
+### Changed
+
+- **Angular 22 upgrade** — Upgraded Angular framework and all related packages from v17 to v22
+  - Migrated to new Angular control flow syntax (`@if`, `@for`) replacing `*ngIf`, `*ngFor`
+  - Switched build system from `@angular-devkit/build-angular` to `@angular/build`
+  - Updated TypeScript from v5 to v6 with `bundler` module resolution
+  - Adopted `provideAppInitializer` and `provideZoneChangeDetection` for app configuration
+  - Set `ChangeDetectionStrategy.Eager` on components and removed explicit `standalone: true`
+- **ESLint flat config migration** — Replaced `.eslintrc.json` with `eslint.config.js` flat config format, upgraded ESLint from v8 to v10, and migrated to `rxjs-x`/`rxjs-angular-x` plugins
+- **Node.js 24** — CI/CD workflows updated to use Node.js 24
+
+### Fixed
+
+- Project number generation — Handle nullable max when no other projects exist
+- Quote number generation — Handle nullable max when no other quotes exist
+
+## [0.6.2] - 2026-08-06
+
+### Fixed
+
+- Build — Removed BaseController inheritance from ServicesAgreementServiceV1
+
+## [0.6.1] - 2026-08-06
+
+### Added
+
+- Time entry status management — Set and edit status on time entries
+- Admin unsubmit button on staff timesheet to unsubmit all submitted time records
+- Time entry cut-off date assignment in staff admin area
+- Windows timezone support for Eastern Time
+- DEVELOP.md with development setup documentation
+- Seed method to generate test projects, charge codes, and test users in development
+
+### Changed
+
+- Package updates
+- Upgraded to .NET 10
+- Docker Compose improvements and cleanup
+
+### Fixed
+
+- Invoice list page filter styling
+- Activity and task form field validation when switching charge codes
+- Narrow gap between billable and required tasks fields on project pages
+
 ## [0.6.0] - 2025-09-04
 
 ### Added
 
-- Invoicing functionality
+- Invoicing functionality — Create, view, and manage invoices with time entries
+  - Invoice creation with client selection and invoice number
+  - Invoice details page with time entry management (add, edit, delete time)
+  - Invoice list with search and filtering
+  - Add time entries to existing invoices
 - Upcoming filter to Holiday list
 - Project manager filter to points page
+- Ability to require activities and/or tasks on projects
 
 ### Changed
 
 - Package updates
 - Upgraded Duende.AccessTokenManagement
-- Staff hour mail priority to normal
-- Added ability to enter activity and/or tasks based on project configuration
+- Staff hour email priority changed from high to normal
+- Reject time entry email template updated to show separate Activity and Task fields based on project configuration
 
 ### Fixed
 
 - PSR unsubmitted styling
-- Fixed staff selection in PSR list
+- Staff selection in PSR list
 - Autocomplete closing on clicking items
 - Employee hours email template styling
 - Markdown styling for list elements
@@ -805,8 +955,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial release.
 
-[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.0...HEAD
-[0.6.0]: https://github.com/sancsoft/hq/releases/tag/v0.6.0
+[unreleased]: https://github.com/sancsoft/hq/compare/v0.6.10...HEAD
+[0.6.10]: https://github.com/sancsoft/hq/compare/v0.6.9...v0.6.10
+[0.6.9]: https://github.com/sancsoft/hq/compare/v0.6.8...v0.6.9
+[0.6.8]: https://github.com/sancsoft/hq/compare/v0.6.7...v0.6.8
+[0.6.7]: https://github.com/sancsoft/hq/compare/v0.6.6...v0.6.7
+[0.6.6]: https://github.com/sancsoft/hq/compare/v0.6.5...v0.6.6
+[0.6.5]: https://github.com/sancsoft/hq/compare/v0.6.4...v0.6.5
+[0.6.4]: https://github.com/sancsoft/hq/compare/v0.6.3...v0.6.4
+[0.6.3]: https://github.com/sancsoft/hq/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/sancsoft/hq/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/sancsoft/hq/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/sancsoft/hq/compare/v0.5.9...v0.6.0
 [0.5.9]: https://github.com/sancsoft/hq/compare/v0.5.8...v0.5.9
 [0.5.8]: https://github.com/sancsoft/hq/compare/v0.5.7...v0.5.8
 [0.5.7]: https://github.com/sancsoft/hq/compare/v0.5.6...v0.5.7

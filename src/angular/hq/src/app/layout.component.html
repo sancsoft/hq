@@ -1,11 +1,13 @@
 <!-- header -->
-<header class="flex flex-wrap xl:flex-nowrap items-end py-4 pr-3 xl:pr-5">
+<header
+  class="flex flex-wrap xl:flex-nowrap items-end mb-4 pr-3 xl:pr-5 bg-gray-850"
+>
   <div class="flex w-[100%] xl:hidden">
     <!-- pad logo -->
-    <div class="pb-4 px-5 w-[100%] text-center">
+    <div class="py-3 px-5 w-[100%] text-center">
       <a routerLink="/" class="inline-block"
         ><img
-          src="/assets/logo.svg"
+          src="/assets/HQ_logo.svg"
           alt="Sanctuary Software Studio, Inc."
           style="height: 30px; margin: 0 auto"
       /></a>
@@ -13,110 +15,107 @@
   </div>
   <!-- col two -->
   <nav class="nav flex flex-1 h-[30px]">
-    <div
-      *ngIf="HQRole.Staff | inRole | async"
-      class="min-w-[50px] xl:min-w-[100px]"
-    >
-      <a
-        routerLink="/dashboard"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        >Home</a
-      >
-    </div>
-    <div
-      *ngIf="HQRole.Staff | inRole | async"
-      class="min-w-[50px] xl:min-w-[100px]"
-    >
-      <a
-        routerLink="/psr"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        >PSR</a
-      >
-    </div>
-    <div
-      *ngIf="HQRole.Staff | inRole | async"
-      class="min-w-[50px] xl:min-w-[100px]"
-    >
-      <a
-        routerLink="/staff"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        aria-disabled="true"
-        >Staff</a
-      >
-    </div>
-    <div
-      *ngIf="HQRole.Staff | inRole | async"
-      class="min-w-[50px] xl:min-w-[100px]"
-    >
-      <a
-        routerLink="/planning/points"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        aria-disabled="true"
-        >Points</a
-      >
-    </div>
-    <div
-      *ngIf="HQRole.Staff | inRole | async"
-      class="min-w-[50px] xl:min-w-[100px]"
-    >
-      <a
-        routerLink="/clients"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        >Clients</a
-      >
-    </div>
-    <div
-      *ngIf="HQRole.Staff | inRole | async"
-      class="min-w-[50px] xl:min-w-[100px]"
-    >
-      <a
-        routerLink="/projects"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        >Projects</a
-      >
-    </div>
-    <div
-      *ngIf="HQRole.Staff | inRole | async"
-      class="min-w-[50px] xl:min-w-[100px]"
-    >
-      <a
-        routerLink="/quotes"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        aria-disabled="true"
-        >Quotes</a
-      >
-    </div>
-    <div *ngIf="HQRole.Staff | inRole | async">
-      <a
-        routerLink="/times"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        aria-disabled="true"
-        >Time</a
-      >
-    </div>
-    <div *ngIf="HQRole.Staff | inRole | async">
-      <a
-        routerLink="/invoices"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        aria-disabled="true"
-        >Invoices</a
-      >
-    </div>
+    @if (HQRole.Staff | inRole | async) {
+      <div class="min-w-[50px] xl:min-w-[100px]">
+        <a
+          routerLink="/dashboard"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100 font-bold"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          >Home</a
+        >
+      </div>
+    }
+    @if (HQRole.Staff | inRole | async) {
+      <div class="min-w-[50px] xl:min-w-[100px]">
+        <a
+          routerLink="/psr"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100 font-bold"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          >PSR</a
+        >
+      </div>
+    }
+    @if (HQRole.Staff | inRole | async) {
+      <div class="min-w-[50px] xl:min-w-[100px]">
+        <a
+          routerLink="/staff"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          aria-disabled="true"
+          >Staff</a
+        >
+      </div>
+    }
+    @if (HQRole.Staff | inRole | async) {
+      <div class="min-w-[50px] xl:min-w-[100px]">
+        <a
+          routerLink="/planning/points"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100 font-bold"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          aria-disabled="true"
+          >Points</a
+        >
+      </div>
+    }
+    @if (HQRole.Staff | inRole | async) {
+      <div class="min-w-[50px] xl:min-w-[100px]">
+        <a
+          routerLink="/clients"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100 font-bold"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          >Clients</a
+        >
+      </div>
+    }
+    @if (HQRole.Staff | inRole | async) {
+      <div class="min-w-[50px] xl:min-w-[100px]">
+        <a
+          routerLink="/projects"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100 font-bold"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          >Projects</a
+        >
+      </div>
+    }
+    @if (HQRole.Staff | inRole | async) {
+      <div class="min-w-[50px] xl:min-w-[100px]">
+        <a
+          routerLink="/quotes"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100 font-bold"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          aria-disabled="true"
+          >Quotes</a
+        >
+      </div>
+    }
+    @if (HQRole.Staff | inRole | async) {
+      <div>
+        <a
+          routerLink="/times"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100 font-bold"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          aria-disabled="true"
+          >Time</a
+        >
+      </div>
+    }
+    @if (HQRole.Staff | inRole | async) {
+      <div>
+        <a
+          routerLink="/invoices"
+          routerLinkActive="text-gray-100 border-b border-b-orange-500/100 font-bold"
+          class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+          aria-disabled="true"
+          >Invoices</a
+        >
+      </div>
+    }
     <!--<div *ngIf="HQRole.Staff | inRole | async" class="min-w-[50px] xl:min-w-[100px]">
-      <a
-        routerLink="/services"
-        routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
-        class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
-        >Services</a
+    <a
+      routerLink="/services"
+      routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
+      class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
+      >Services</a
       >
     </div>
     <div *ngIf="HQRole.Staff | inRole | async" class="min-w-[50px] xl:min-w-[100px]">
@@ -125,10 +124,13 @@
         routerLinkActive="text-gray-100 border-b border-b-orange-500/100"
         class="block text-center whitespace-nowrap text-gray-100 border-b border-b-orange-500/0 px-3 py-1 hover:text-gray-200"
         >Invoices</a
-      >
-    </div>-->
+        >
+      </div>-->
+  </nav>
+  <!-- col three -->
+  <div class="flex column justify-end items-center ml-auto pl-[1.125rem] py-2">
     <div
-      class="flex items-center ml-auto pr-[1.125rem] border-r border-r-black-alt"
+      class="flex items-center ml-auto pr-[1.125rem] border-r border-r-black-alt mr-3"
     >
       <!-- settings/more dropdown button -->
       <button
@@ -155,60 +157,65 @@
           class="w-48 rounded-sm bg-white py-1 mt-2 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
         >
           <!-- holidays -->
-          <li *ngIf="HQRole.Staff | inRole | async">
-            <a
-              routerLink="/holidays"
-              routerLinkActive="text-orange-500 active"
-              class="block px-4 py-2 text-gray-700 hover:text-gray-500"
-              (click)="toggleSettingDropdown()"
-              >Holidays</a
-            >
-          </li>
+          @if (HQRole.Staff | inRole | async) {
+            <li>
+              <a
+                routerLink="/holidays"
+                routerLinkActive="text-orange-500 active"
+                class="block px-4 py-2 text-gray-700 hover:text-gray-500"
+                (click)="toggleSettingDropdown()"
+                >Holidays</a
+              >
+            </li>
+          }
           <!-- charge codes -->
-          <li *ngIf="HQRole.Staff | inRole | async">
-            <a
-              routerLink="/chargecodes"
-              routerLinkActive="text-orange-500"
-              class="block px-4 py-2 text-gray-700 hover:text-gray-500"
-              (click)="toggleSettingDropdown()"
-              >Charge codes</a
-            >
-          </li>
+          @if (HQRole.Staff | inRole | async) {
+            <li>
+              <a
+                routerLink="/chargecodes"
+                routerLinkActive="text-orange-500"
+                class="block px-4 py-2 text-gray-700 hover:text-gray-500"
+                (click)="toggleSettingDropdown()"
+                >Charge codes</a
+              >
+            </li>
+          }
           <!-- time -->
           <!-- <li *ngIf="HQRole.Staff | inRole | async">
-            <a
-              routerLink="/times"
-              routerLinkActive="text-orange-500"
-              class="block px-4 py-2 text-gray-700 hover:text-gray-500"
-              (click)="settingDropdownOpen = false"
-              >Time</a
-            >
-          </li> -->
+                                  <a
+                                    routerLink="/times"
+                                    routerLinkActive="text-orange-500"
+                                    class="block px-4 py-2 text-gray-700 hover:text-gray-500"
+                                    (click)="settingDropdownOpen = false"
+                                    >Time</a
+                                    >
+                                  </li> -->
           <!-- users -->
-          <li *ngIf="HQRole.Administrator | inRole | async">
-            <a
-              routerLink="/users"
-              routerLinkActive="text-orange-500"
-              class="block px-4 py-2 text-gray-700 hover:text-gray-500"
-              (click)="toggleSettingDropdown()"
-              >Users</a
-            >
-          </li>
-          <li *ngIf="HQRole.Administrator | inRole | async">
-            <a
-              routerLink="/staff-admin"
-              routerLinkActive="text-orange-500"
-              class="block px-4 py-2 text-gray-700 hover:text-gray-500"
-              (click)="toggleSettingDropdown()"
-              >Staff Admin</a
-            >
-          </li>
+          @if (HQRole.Administrator | inRole | async) {
+            <li>
+              <a
+                routerLink="/users"
+                routerLinkActive="text-orange-500"
+                class="block px-4 py-2 text-gray-700 hover:text-gray-500"
+                (click)="toggleSettingDropdown()"
+                >Users</a
+              >
+            </li>
+          }
+          @if (HQRole.Administrator | inRole | async) {
+            <li>
+              <a
+                routerLink="/staff-admin"
+                routerLinkActive="text-orange-500"
+                class="block px-4 py-2 text-gray-700 hover:text-gray-500"
+                (click)="toggleSettingDropdown()"
+                >Staff Admin</a
+              >
+            </li>
+          }
         </ul>
       </ng-template>
     </div>
-  </nav>
-  <!-- col three -->
-  <div class="flex column justify-end items-center ml-auto pl-[1.125rem]">
     <!-- my account dropdown menu -->
     <div class="pe-0 xl:pe-10">
       <!-- user dropdown button -->
@@ -252,29 +259,31 @@
           class="w-48 rounded-sm bg-white py-1 mt-2 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
         >
           <!-- sign out -->
-          <li *ngIf="HQRole.Staff | inRole | async">
-            <button
-              (click)="logout()"
-              class="block px-4 py-2 text-gray-700"
-              role="menuitem"
-              tabindex="-1"
-              id="user-menu-item-1"
-            >
-              Sign out
-            </button>
-          </li>
+          @if (HQRole.Staff | inRole | async) {
+            <li>
+              <button
+                (click)="logout()"
+                class="block px-4 py-2 text-gray-700 w-full text-left"
+                role="menuitem"
+                tabindex="-1"
+                id="user-menu-item-1"
+              >
+                Sign out
+              </button>
+            </li>
+          }
         </ul>
       </ng-template>
     </div>
-  </div>
-  <!-- desktop logo -->
-  <div class="hidden xl:inline-block">
-    <a routerLink="/"
-      ><img
-        src="/assets/logo.svg"
-        alt="Sanctuary Software Studio, Inc."
-        style="height: 30px"
-    /></a>
+    <!-- desktop logo -->
+    <div class="hidden xl:inline-block">
+      <a routerLink="/"
+        ><img
+          src="/assets/HQ_logo.svg"
+          alt="Sanctuary Software Studio, Inc."
+          style="height: 30px"
+      /></a>
+    </div>
   </div>
 </header>
 

@@ -12,13 +12,13 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="CsvHelper" Version="33.1.0" />
+		<PackageReference Include="CsvHelper" Version="34.1.0" />
 		<PackageReference Include="Duende.IdentityModel" Version="8.1.0" />
-		<PackageReference Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.9" />
-		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.9" />
-		<PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.9" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.9" />
-		<PackageReference Include="Spectre.Console.Cli" Version="0.55.0" />
+		<PackageReference Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.1" />
+		<PackageReference Include="Spectre.Console.Cli" Version="0.57.2" />
 		<PackageReference Include="Spectre.Console.Json" Version="0.57.2" />
 	</ItemGroup>
 
