@@ -1,12 +1,15 @@
 using System.ComponentModel;
+using System.Security.Claims;
 
 using HQ.Abstractions.Clients;
 using HQ.Abstractions.Invoices;
+using HQ.Server.Authorization;
 using HQ.Server.Invoices;
 using HQ.Server.Services;
 
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
 
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace HQ.Server.McpTools;
@@ -14,69 +17,63 @@ namespace HQ.Server.McpTools;
 [McpServerToolType]
 public class InvoiceTools
 {
-    private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly InvoicesServiceV1 _invoicesService;
     private readonly ClientServiceV1 _clientService;
 
-    public InvoiceTools(IHttpContextAccessor httpContextAccessor, InvoicesServiceV1 invoicesService, ClientServiceV1 clientService)
+    public InvoiceTools(InvoicesServiceV1 invoicesService, ClientServiceV1 clientService)
     {
-        _httpContextAccessor = httpContextAccessor;
         _invoicesService = invoicesService;
         _clientService = clientService;
     }
 
-    [McpServerTool(Name = "list_invoices", ReadOnly = true), Description("List invoices, optionally filtered by search text, client, period, or date range. Use search_clients first to resolve a client name to an id.")]
-    public async Task<string> ListInvoices(
+    [McpServerTool(Name = "list_invoices", ReadOnly = true, UseStructuredContent = true), Description("List invoices, optionally filtered by search text, client, period, or date range. Use search_clients first to resolve a client name to an id.")]
+    [Authorize(Policy = HQAuthorizationPolicies.Staff)]
+    public async Task<List<GetInvoicesV1.Record>> ListInvoices(
+        ClaimsPrincipal? user,
         [Description("Optional search text, e.g. client name or invoice number.")] string? search = null,
-        [Description("Optional client id (GUID) to restrict to one client.")] string? clientId = null,
+        [Description("Optional client id to restrict to one client.")] Guid? clientId = null,
         [Description("Period name: Week, LastWeek, Month, LastMonth, Quarter, Year, or Today. Used when startDate/endDate are not both given.")] string? period = null,
-        [Description("Optional start date in yyyy-MM-dd format.")] string? startDate = null,
-        [Description("Optional end date in yyyy-MM-dd format.")] string? endDate = null,
+        [Description("Optional start date in yyyy-MM-dd format.")] DateOnly? startDate = null,
+        [Description("Optional end date in yyyy-MM-dd format.")] DateOnly? endDate = null,
         [Description("Maximum number of results to return. Defaults to 25.")] int limit = 25,
         CancellationToken ct = default)
     {
-        McpToolSupport.RequireStaffRole(_httpContextAccessor);
-
         var response = McpToolSupport.Unwrap(await _invoicesService.GetInvoicesV1(new GetInvoicesV1.Request
         {
             Search = string.IsNullOrWhiteSpace(search) ? null : search,
-            clientId = McpToolSupport.ParseGuid(clientId, "clientId"),
+            clientId = clientId,
             Period = McpToolSupport.ParsePeriod(period),
-            StartDate = McpToolSupport.ParseDate(startDate, "startDate"),
-            EndDate = McpToolSupport.ParseDate(endDate, "endDate"),
+            StartDate = startDate,
+            EndDate = endDate,
             Take = Math.Clamp(limit, 1, 100)
         }, ct));
 
-        return McpToolSupport.ToJson(response.Records);
+        return response.Records.ToList();
     }
 
-    [McpServerTool(Name = "get_invoice_details", ReadOnly = true), Description("Get one invoice in full: totals, hour breakdowns, and the per-charge-code breakdown. Use list_invoices first to find the invoice id.")]
-    public async Task<string> GetInvoiceDetails(
-        [Description("Invoice id (GUID) returned by list_invoices.")] string invoiceId,
+    [McpServerTool(Name = "get_invoice_details", ReadOnly = true, UseStructuredContent = true), Description("Get one invoice in full: totals, hour breakdowns, and the per-charge-code breakdown. Use list_invoices first to find the invoice id.")]
+    [Authorize(Policy = HQAuthorizationPolicies.Staff)]
+    public async Task<GetInvoiceDetailsV1.Response> GetInvoiceDetails(
+        ClaimsPrincipal? user,
+        [Description("Invoice id returned by list_invoices.")] Guid invoiceId,
         CancellationToken ct = default)
     {
-        McpToolSupport.RequireStaffRole(_httpContextAccessor);
-
-        var response = McpToolSupport.Unwrap(await _invoicesService.GetInvoiceDetailsV1(new GetInvoiceDetailsV1.Request
+        return McpToolSupport.Unwrap(await _invoicesService.GetInvoiceDetailsV1(new GetInvoiceDetailsV1.Request
         {
-            Id = McpToolSupport.RequireGuid(invoiceId, "invoiceId")
+            Id = invoiceId
         }, ct));
-
-        return McpToolSupport.ToJson(response);
     }
 
-    [McpServerTool(Name = "get_client_invoice_summary", ReadOnly = true), Description("Get invoiced totals for a client: month-to-date, last month, year-to-date, and all time. Use search_clients first to resolve a client name to an id.")]
-    public async Task<string> GetClientInvoiceSummary(
-        [Description("Client id (GUID) returned by search_clients.")] string clientId,
+    [McpServerTool(Name = "get_client_invoice_summary", ReadOnly = true, UseStructuredContent = true), Description("Get invoiced totals for a client: month-to-date, last month, year-to-date, and all time. Use search_clients first to resolve a client name to an id.")]
+    [Authorize(Policy = HQAuthorizationPolicies.Staff)]
+    public async Task<GetClientInvoiceSummaryV1.Response> GetClientInvoiceSummary(
+        ClaimsPrincipal? user,
+        [Description("Client id returned by search_clients.")] Guid clientId,
         CancellationToken ct = default)
     {
-        McpToolSupport.RequireStaffRole(_httpContextAccessor);
-
-        var response = McpToolSupport.Unwrap(await _clientService.GetClientInvoiceSummaryV1(new GetClientInvoiceSummaryV1.Request
+        return McpToolSupport.Unwrap(await _clientService.GetClientInvoiceSummaryV1(new GetClientInvoiceSummaryV1.Request
         {
-            Id = McpToolSupport.RequireGuid(clientId, "clientId")
-        }, ct));
-
-        return McpToolSupport.ToJson(response);
+            Id = clientId
+        }, ct)) ?? throw new McpException($"Client {clientId} was not found.");
     }
 }

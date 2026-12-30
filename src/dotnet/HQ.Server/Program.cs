@@ -245,9 +245,24 @@ builder.Services.AddAuthorization(options =>
 });
 
 builder.Services.AddOpenIdConnectAccessTokenManagement();
-builder.Services.AddHttpContextAccessor();
 builder.Services.AddMcpServer()
     .WithHttpTransport()
+    // Enables [Authorize] on individual tools: unauthorized tools are
+    // hidden from tools/list and calls return a forbidden error.
+    .AddAuthorizationFilters()
+    .WithRequestFilters(requestFilters =>
+    {
+        requestFilters.AddCallToolFilter(next => async (context, cancellationToken) =>
+        {
+            var logger = context.Services?.GetService<ILogger<Program>>();
+            logger?.LogInformation(
+                "MCP tool {Tool} called by user {User} (staff id {StaffId})",
+                context.Params.Name,
+                context.User?.FindFirstValue("preferred_username") ?? context.User?.Identity?.Name ?? "anonymous",
+                context.User?.GetStaffId());
+            return await next(context, cancellationToken);
+        });
+    })
     .WithToolsFromAssembly();
 
 builder.Services.AddHttpClient<UserServiceV1>(client =>
